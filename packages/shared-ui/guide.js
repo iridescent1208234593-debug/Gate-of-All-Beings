@@ -652,3 +652,5 @@
   };
   window.IridescentlyGuide = api;
 })();
+
+/* CI scope probe: no behavior change. */
