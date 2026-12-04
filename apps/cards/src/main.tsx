@@ -25,3 +25,5 @@ function mount() {
 // Reuse the loaded React runtime when the shell mounts this application again.
 (window as Window & { __iridescentlyMount?: () => () => void }).__iridescentlyMount = mount;
 mount();
+
+// CI scope probe: no behavior change.
