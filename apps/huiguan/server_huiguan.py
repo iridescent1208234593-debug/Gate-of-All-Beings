@@ -380,7 +380,7 @@ BLOCKED_STATIC_DIRS = {".git", "__pycache__"}
 RATE = {}
 RATE_LOCK = threading.Lock()
 
-USERNAME_RE = re.compile(r"^[\u4e00-\u9fa5A-Za-z0-9]{2,16}$")
+USERNAME_RE = re.compile(r"^[\u4e00-\u9fa5A-Za-z0-9_]{2,16}$")
 # \u81ea\u547d\u540d\u914d\u8272\u7684\u4e3b\u8272\u540d/\u8f85\u8272\u540d\u4f1a\u5728\u591a\u4e2a\u9875\u9762\u6e32\u67d3\uff1a\u53ea\u653e\u884c\u6587\u5b57\u3001\u6570\u5b57\u4e0e\u5c11\u91cf\u6807\u70b9\uff08\u4e0d\u542b \u00d7\uff0c\u5b83\u662f\u4e3b\u8f85\u8272\u5206\u9694\u7b26\uff09
 COLOR_NAME_RE = re.compile(r"[\w\u4e00-\u9fff\u00b7\uff08\uff09()\uff0c\u3002\u3001\- ]{1,30}")
 
@@ -2689,7 +2689,7 @@ class Handler(BaseStaticHandler):
                 self._json(400, {"error": ADMIN_NAME_ERROR})
                 return
         if not USERNAME_RE.match(username):
-            self._json(400, {"error": "用户名需为 2-16 位中英文、数字"})
+            self._json(400, {"error": "用户名需为 2-16 位中英文、数字或下划线"})
             return
         if len(password) < 12 or len(password) > 128:
             self._json(400, {"error": "密码长度需在 12-128 位之间"})
