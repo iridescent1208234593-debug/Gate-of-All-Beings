@@ -1,5 +1,5 @@
 /**
- * 自下而上的分支地图：参照 MarkovJunior 的重写生长思路——每层是一排生长中的路径，
+ * 从起点逐层生长的分支地图（页面上自上而下）：参照 MarkovJunior 的重写生长思路——每层是一排生长中的路径，
  * 向上直行、从两端分叉、相邻路径合流，顶层收束成守门者。每张地图 20–30 个节点。
  */
 export interface GrownNode { id: string; floor: number; lane: number; from: string[] }
@@ -8,8 +8,8 @@ export interface MapLike { id: string; floor: number; lane: number; from?: strin
 export const MAP_LANES = 5;
 /** 节点在 400 宽的 SVG 中的横坐标；旧存档车道更少时传 lanes 居中铺开。 */
 export const laneX = (lane: number, lanes = MAP_LANES) => 50 + lane * 300 / Math.max(1, lanes - 1);
-/** 节点自下而上的纵坐标：起点在最底下。 */
-export const mapY = (floor: number, floors: number) => 50 + (floors - 1 - floor) * 100;
+/** 节点自上而下的纵坐标：起点在最上面。 */
+export const mapY = (floor: number) => 50 + floor * 100;
 
 /** 从 start 再走 n 层（每层最多加宽 2）能达到的最大总宽度。 */
 function stepMax(n: number, start: number) {
