@@ -1,7 +1,7 @@
 /**
  * 用户名校验规则。
  *
- * 规则（用户指定）：1~18 字，仅允许中文、英文、数字，严格校验。
+ * 规则与会馆账号一致：2~16 字，中文、英文、数字或下划线。
  *
  * 关键点：长度按「字符」计，不按字节计。
  * UTF-8 下 1 个汉字是 3 字节，若按字节算 18 字节只能输入 6 个汉字，那就不是用户要的
@@ -9,13 +9,13 @@
  */
 
 export const USERNAME_RULE = Object.freeze({
-  MIN_LEN: 1,
-  MAX_LEN: 18,
-  LABEL: '1~18 字，仅限中文 / 英文 / 数字',
+  MIN_LEN: 2,
+  MAX_LEN: 16,
+  LABEL: '2~16 字，中文 / 英文 / 数字 / 下划线',
 });
 
-/** 允许的字符：CJK 统一表意文字 + 扩展 A + 兼容表意文字 + 半角/全角英文字母数字 */
-const ALLOWED_CHAR = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFFA-Za-z0-9\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/u;
+/** 允许的字符：与会馆 USERNAME_RE 一致（CJK 基本区、英文、数字、下划线） */
+const ALLOWED_CHAR = /[\u4E00-\u9FA5A-Za-z0-9_]/u;
 
 /** 字素簇切分器；老浏览器无 Intl.Segmenter 时退化为 Array.from */
 const segmenter =
@@ -74,10 +74,14 @@ export function validateUsername(raw) {
     return {
       ok: false,
       code: 'illegal',
-      message: `只能使用中文、英文和数字，请删除：${shown}${more}`,
+      message: `只能使用中文、英文、数字和下划线，请删除：${shown}${more}`,
       value,
       length,
     };
+  }
+
+  if (length < USERNAME_RULE.MIN_LEN) {
+    return { ok: false, code: 'tooShort', message: `至少 ${USERNAME_RULE.MIN_LEN} 字`, value, length };
   }
 
   if (length > USERNAME_RULE.MAX_LEN) {
