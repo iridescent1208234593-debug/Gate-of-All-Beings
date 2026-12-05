@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mapLinks } from '../../game/core/mapgen';
 import { availableNodes, createLingzhiRun, LINGZHI, LINGZHI_CARDS, reduceLingzhi } from './engine';
 import { lingzhiResult, LINGZHI_REWARD, startLingzhi, type LingzhiSession } from './adapter';
-import type { LingzhiRun } from './types';
+import type { LingzhiNode, LingzhiRun } from './types';
 import type { WorldState } from '../../world/types';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
@@ -34,17 +35,21 @@ test('数据：角色起始牌组、灵术卡、敌人与原内容一致', () =>
   assert.deepEqual(LINGZHI.monsters.map(m => [m.id, m.maxHealth, m.intents, m.phase2Intents]), MO.lingzhiMonsterPool.map((m: any) => [m.id, m.maxHealth, m.intents, m.phase2Intents]));
 });
 
-test('地图：与原 buildLingzhiDungeon 同构（起点、5 层三选一、第 5 层精英、第 6 层守门者），每层都能走到下一层任一节点', () => {
+test('地图：自下而上生长的七层分支回路，20–30 个节点，起点与守门者各一个，每层都有路可走', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const s = createLingzhiRun({ character: 'walker' }, seed);
+    assert.ok(s.nodes.length >= 20 && s.nodes.length <= 30, `地图 ${s.nodes.length} 个节点`);
     assert.deepEqual(s.nodes.filter(n => n.floor === 0).map(n => n.kind), ['start']);
     assert.deepEqual(s.nodes.filter(n => n.floor === 6).map(n => n.kind), ['boss']);
     for (let f = 1; f <= 5; f++) {
-      const kinds = s.nodes.filter(n => n.floor === f).map(n => n.kind).sort();
-      const want = f === 5 ? ['elite', 'event', 'rest'] : kinds.includes('space') ? ['battle', 'rest', 'space'] : ['battle', 'event', 'rest'];
-      assert.deepEqual(kinds, want.sort());
+      const nodes = s.nodes.filter(n => n.floor === f);
+      assert.ok(nodes.length > 0, `第 ${f} 层`);
+      const allowed: string[] = f === 5 ? ['elite', 'event', 'rest'] : ['battle', 'event', 'rest', 'space'];
+      for (const n of nodes) assert.ok(allowed.includes(n.kind), `第 ${f} 层 ${n.kind}`);
     }
-    assert.equal(availableNodes(s).length, 3);
+    const links = mapLinks(s.nodes);
+    for (const n of s.nodes.filter(n => n.floor < 6)) assert.ok(links.some(([a]) => a.id === n.id), `${n.id} 没有向前的路`);
+    assert.ok(availableNodes(s).length > 0);
   }
 });
 
@@ -61,13 +66,15 @@ function theirs(floor: number, monsters: any[], hand: string[]) {
 }
 function mine(floor: number, hand: string[], boss = false): LingzhiRun {
   const s = createLingzhiRun({ character: 'walker' }, 7);
-  s.floor = floor - 1;
-  const lane = boss ? 1 : 0;
-  s.nodes = s.nodes.map(n => n.floor === floor && n.lane === lane ? { ...n, kind: boss ? 'boss' : floor === 5 ? 'elite' : 'battle' } : n);
-  let r = reduceLingzhi(s, { type: 'enter', node: `${floor}-${lane}` });
-  r = structuredClone(r);
+  const node = s.nodes.find(n => n.floor === floor)!;
+  const r = structuredClone(reduceLingzhi(from(s, node, boss ? 'boss' : floor === 5 ? 'elite' : 'battle'), { type: 'enter', node: node.id }));
   r.battle!.hand = hand.map((card, i) => ({ uid: `h${i}`, card }));
   return r;
+}
+/** 把状态移到目标的父节点上，再沿着生长边走进去。 */
+function from(s: LingzhiRun, node: LingzhiNode, kind?: LingzhiNode['kind']): LingzhiRun {
+  const parent = s.nodes.find(p => node.from?.includes(p.id))!;
+  return { ...s, floor: parent.floor, lane: parent.lane, visited: [parent.id], nodes: kind ? s.nodes.map(n => n.id === node.id ? { ...n, kind } : n) : s.nodes };
 }
 const snap = (hp: number, block: number, powers: any, ms: { hp: number; block: number; powers: any }[]) => ({ hp, block, powers: clean(powers), ms: ms.map(m => [m.hp, m.block, clean(m.powers)]) });
 const clean = (p: any) => Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v));
@@ -158,12 +165,12 @@ test('胜负与奖励：清场后三选一（精英四选一）只出默认解�
 
 test('休整：回复 30% 生命上限（向下取整）或舍去一张牌；事件/灵质空间节点只停留不结算', () => {
   const s = createLingzhiRun({ character: 'walker' }, 3);
-  s.nodes = s.nodes.map(n => n.floor === 1 ? { ...n, kind: n.lane === 0 ? 'rest' : n.lane === 1 ? 'event' : 'battle' } : n);
+  const [rest, event] = s.nodes.filter(n => n.floor > 0);
   s.hp = 30;
-  let r = reduceLingzhi(s, { type: 'enter', node: '1-0' });
+  let r = reduceLingzhi(from(s, rest, 'rest'), { type: 'enter', node: rest.id });
   r = reduceLingzhi(r, { type: 'rest', choice: 'heal' });
   assert.equal(r.hp, 30 + Math.floor(72 * 0.3));
-  const q = reduceLingzhi(s, { type: 'enter', node: '1-1' });
+  const q = reduceLingzhi(from(s, event, 'event'), { type: 'enter', node: event.id });
   assert.equal(q.phase, 'quiet');
   const back = reduceLingzhi(q, { type: 'continue' });
   assert.deepEqual([back.phase, back.hp, back.deck.length], ['map', 30, s.deck.length]);

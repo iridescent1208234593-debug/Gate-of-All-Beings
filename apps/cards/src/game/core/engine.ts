@@ -2,6 +2,7 @@ import { CARDS, HEROES, pool, rebirthPool, SEEKER } from './content';
 import { decay, pickRoom, REBIRTH_SKILLS, REBIRTH_STARTERS, spawnEnemies, syncIntent } from './rebirth';
 import { choicesFor, createShop, isRegionBossFloor, nodeTypeFor, pickEvent, pickSpace, roomKindFor } from './rebirthRooms';
 import { BASE_PLAYER, BOSS_LOOT, battleGold, branchById, cardElementName, dailyFor, difficultyById, elementCardBonus, GUILDS, guildById, monsterVsPlayerBonus, passiveTotal, pickBossTreasure, playerVsMonsterBonus, resonanceCardBonus, resonanceMonsterBonus, scaleHp, weatherCardBonus, weatherForFloor, weatherMonsterBonus, type SeekerBonus } from './rebirthBonus';
+import { growMap, nextNodes } from './mapgen';
 import type { Action, AdventureRun, Battle, Card, WoundCarry, CardInstance, Enemy, HeroId, NodeKind, RebirthElement, RebirthStart, RunState, TimelineAnchor } from './types';
 function random(s: RunState) { s.rng = (Math.imul(s.rng,1664525)+1013904223)>>>0; return s.rng/4294967296; }
 function shuffle<T>(s: RunState, a: T[]) { for(let i=a.length-1;i>0;i--){const j=Math.floor(random(s)*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
@@ -9,12 +10,12 @@ function instance(s: RunState, card: string): CardInstance { return {uid:`c${s.n
 function note(s: RunState, text: string) { s.messages=[...s.messages.slice(-11),text]; }
 function draw(s: RunState, count: number) { const b=s.battle!; for(let i=0;i<count && b.hand.length<10;i++){ if(!b.draw.length) b.draw=shuffle(s,b.discard.splice(0)); const c=b.draw.pop(); if(c)b.hand.push(c); } }
 function offers(s: RunState) { const ids=s.mode==='rebirth'?rebirthPool().map(c=>c.id):pool(s.hero as HeroId,s.ecoCards).map(c=>c.id); return shuffle(s,ids).slice(0,3); }
-/** 十层三路地图；末层守门者，第一层遭遇，第九层休憩。choices 决定中间各层的房间类型。 */
+/** 十层分支地图；末层守门者，第一层遭遇，第九层休憩。choices 决定中间各层的房间类型。 */
 function buildMap(s: RunState, choices: NodeKind[]) {
-  for(let f=0;f<10;f++)for(let l=0;l<3;l++){
-    const kind: NodeKind = f===9?'boss':f===0?'battle':f===8?'rest':choices[Math.floor(random(s)*choices.length)];
-    if(f===9 && l!==1)continue;
-    s.nodes.push({id:`${f}-${l}`,floor:f,lane:l,kind});
+  const floors = 10;
+  for (const n of growMap(() => random(s), floors)) {
+    const kind: NodeKind = n.floor === 0 ? 'battle' : n.floor === floors - 1 ? 'boss' : n.floor === floors - 2 ? 'rest' : choices[Math.floor(random(s) * choices.length)];
+    s.nodes.push({ ...n, kind });
   }
 }
 export function createRun(hero: HeroId, seed: number, sealed=false, ecoCards: string[] = [], wound?: WoundCarry): AdventureRun {
@@ -29,7 +30,7 @@ export function createRun(hero: HeroId, seed: number, sealed=false, ecoCards: st
   } else {s.deck=HEROES[hero].starter.map(c=>instance(s,c)); if(sealed)s.deck.push(instance(s,'seal'));}
   return s;
 }
-export function availableNodes(s: RunState) { return s.nodes.filter(n=>n.floor===s.floor+1 && (s.floor<0 || n.kind==='boss' || Math.abs(n.lane-s.lane)<=1)); }
+export function availableNodes(s: RunState) { return s.floor<0 ? s.nodes.filter(n=>n.floor===0) : nextNodes(s.nodes,s.floor,s.lane,s.visited.at(-1)); }
 /** 精进后的定义：有显式升级（轮回卡）时以它为准。 */
 export function upgradeOf(c: CardInstance) { return c.upgraded ? CARDS[c.card].upgrade : undefined; }
 export function costOf(c: CardInstance) { return upgradeOf(c)?.cost ?? CARDS[c.card].cost; }
@@ -181,14 +182,17 @@ export function createRebirthRun(start: RebirthStart | RebirthElement, seed: num
   s.rebirth={element,branch,guild,difficulty,dailyKey:opt.dailyKey??null,treasures};s.relics=[...treasures];
   return s;
 }
-/** 原重生之门地图：10 个房间层（y = 楼层 + 1）按原房型规则，第 5–9 层各有一间区域守门者，第 11 层是最终守门者。每层 3 路。 */
+/** 原重生之门地图：10 个房间层（y = 楼层 + 1）按原房型规则，第 5–9 层各有一间区域守门者，第 11 层是最终守门者。 */
 function buildRebirthMap(s: RunState) {
-  for(let f=0;f<10;f++){
-    const kinds=[0,1,2].map(()=>roomKindFor(nodeTypeFor(f,()=>random(s))));
-    if(isRegionBossFloor(f))kinds[Math.floor(random(s)*3)]='guardian';
-    kinds.forEach((kind,lane)=>s.nodes.push({id:`${f}-${lane}`,floor:f,lane,kind}));
+  const floors = 11, grown = growMap(() => random(s), floors), guardian = new Map<number, string>();
+  for (let f = 4; f <= 8; f++) {
+    const row = grown.filter(n => n.floor === f);
+    guardian.set(f, row[Math.floor(random(s) * row.length)].id);
   }
-  s.nodes.push({id:'10-1',floor:10,lane:1,kind:'boss'});
+  for (const n of grown) {
+    const kind: NodeKind = n.floor === floors - 1 ? 'boss' : guardian.get(n.floor) === n.id ? 'guardian' : roomKindFor(nodeTypeFor(n.floor, () => random(s)));
+    s.nodes.push({ ...n, kind });
+  }
 }
 /** 进入轮回的非战斗房间；事件房、灵质空间抽不到内容时退化为战斗。 */
 function enterRebirthRoom(s: RunState, kind: NodeKind) {

@@ -7,7 +7,7 @@ import {createRun,reduceRun,effectOf} from './engine';
 test('numeric overrides change actual combat, costs, upgrade values and reset cleanly',()=>{
   try{
     setCardOverrides({claw:{...balanceOf(BASE_CARDS.claw),cost:2,effect:{damage:11}}});
-    let run=reduceRun(createRun('xiaohei',123),{type:'enter',node:'0-1'});
+    const start=createRun('xiaohei',123);let run=reduceRun(start,{type:'enter',node:start.nodes.find(n=>n.floor===0)!.id});
     run.battle!.hand=[{card:'claw',uid:'test',upgraded:false}];const hp=run.battle!.enemies[0].hp;
     const result=reduceRun(run,{type:'play',uid:'test',target:'e1'});
     assert.equal(result.battle!.energy,1);assert.equal(result.battle!.enemies[0].hp,hp-11);

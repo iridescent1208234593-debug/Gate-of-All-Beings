@@ -1,14 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { availableNodes, createRun, reduceRun, replay, canPlayCard } from './engine';
+import { mapLinks } from './mapgen';
 import { CARDS, HEROES } from './content';
 import { advanceDay, claimRun, createMeta, sealCharacter, validateTimeline, claimEcology, heroState, allHeroesDead, reviveIfDue, REVIVE_MS } from './meta';
 import type { HeroId, RunState } from './types';
-const battle=(hero:HeroId='xiaohei')=>reduceRun(createRun(hero,1234),{type:'enter',node:'0-1'});
+const first=(s:RunState)=>s.nodes.find(n=>n.floor===0)!.id;
+const battle=(hero:HeroId='xiaohei')=>{const s=createRun(hero,1234);return reduceRun(s,{type:'enter',node:first(s)});};
 test('all heroes produce reproducible, connected ten-floor maps',()=>{
   for(const hero of Object.keys(HEROES) as HeroId[])for(let seed=0;seed<50;seed++){
     const s=createRun(hero,seed);assert.deepEqual(s,createRun(hero,seed));assert.equal(s.deck.length,10);
-    for(const n of s.nodes.filter(n=>n.floor<9))assert.ok(availableNodes({...s,floor:n.floor,lane:n.lane}).length>0);
+    assert.ok(s.nodes.length>=20&&s.nodes.length<=30,`地图 ${s.nodes.length} 个节点`);
+    const links=mapLinks(s.nodes);
+    for(const n of s.nodes.filter(n=>n.floor<9))assert.ok(links.some(([a])=>a.id===n.id),`${n.id} 没有向前的路`);
+    assert.deepEqual(s.nodes.filter(n=>n.floor===9).map(n=>n.kind),['boss']);
   }
 });
 test('illegal moves fail without modifying the state',()=>{const s=createRun('wuxian',42);const copy=structuredClone(s);assert.throws(()=>reduceRun(s,{type:'enter',node:'9-1'}));assert.deepEqual(s,copy);assert.throws(()=>reduceRun(s,{type:'play',uid:'c1',target:'e1'}));});
@@ -19,7 +24,7 @@ test('summon kill prevents enemy damage and reward can only be claimed once',()=
 test('poison bypasses block, dead enemies never attack',()=>{const s=battle();s.battle!.enemies[0].hp=2;s.battle!.enemies[0].poison=3;s.battle!.enemies[0].block=99;assert.equal(reduceRun(s,{type:'end'}).phase,'reward');});
 test('shop refuses overspending, double purchase and repeated removal',()=>{const s=createRun('xiaohei',1);s.phase='shop';s.offers=['rift'];s.gold=80;let n=reduceRun(s,{type:'buy',card:'rift'});assert.equal(n.gold,35);assert.throws(()=>reduceRun(n,{type:'buy',card:'rift'}));n=reduceRun(n,{type:'remove',uid:n.deck[0].uid});assert.equal(n.gold,0);assert.equal(n.deck.length,10);assert.throws(()=>reduceRun(n,{type:'remove',uid:n.deck[0].uid}));});
 test('rest upgrade and healing are mutually exclusive',()=>{const s=createRun('wuxian',1);s.phase='rest';const n=reduceRun(s,{type:'rest',choice:'upgrade',uid:s.deck[0].uid});assert.ok(n.deck[0].upgraded);assert.throws(()=>reduceRun(n,{type:'rest',choice:'heal'}));});
-test('timeline validates untrusted input and applies only entered floors',()=>{assert.throws(()=>validateTimeline({events:[{id:'a',title:'a',floor:99,effect:'gold',amount:1}]}));const t=validateTimeline({events:[{id:'a',title:'gift',floor:1,effect:'gold',amount:5}]});const s=createRun('xiaohei',1);const n=reduceRun(s,{type:'enter',node:'0-1'},t);assert.equal(n.gold,70);});
+test('timeline validates untrusted input and applies only entered floors',()=>{assert.throws(()=>validateTimeline({events:[{id:'a',title:'a',floor:99,effect:'gold',amount:1}]}));const t=validateTimeline({events:[{id:'a',title:'gift',floor:1,effect:'gold',amount:5}]});const s=createRun('xiaohei',1);const n=reduceRun(s,{type:'enter',node:first(s)},t);assert.equal(n.gold,70);});
 test('companionship and sealing feed into starting deck, settlement cannot double claim',()=>{let m=createMeta();for(let i=0;i<3;i++)m=advanceDay(m);m=sealCharacter(m,'wuxian');assert.ok(m.characters.wuxian.sealed);assert.throws(()=>sealCharacter(m,'wuxian'));assert.equal(createRun('wuxian',3,true).deck.length,11);const s=createRun('wuxian',3);s.phase='victory';const n=claimRun(m,s);assert.deepEqual(claimRun(n,s),n);});
 function simulate(hero:HeroId,seed:number):RunState {
   let s=createRun(hero,seed);let steps=0;

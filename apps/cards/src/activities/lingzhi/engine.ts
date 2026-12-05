@@ -4,9 +4,10 @@
  *
  * 这一版是最小可玩闭环：七层灵质回路地图、战斗、休整、守门者（含二阶段）。
  * 遗物、出身分馆、势力、今日灵机、事件与灵质空间、残片解锁暂未接入；
- * 事件 / 灵质空间节点保留原地图位置，走到时只记一笔「稍作停留」，不结算效果。
+ * 事件 / 灵质空间节点保留在地图上，走到时只记一笔「稍作停留」，不结算效果。
  */
 import raw from './data/lingzhi.json';
+import { growMap, nextNodes } from '../../game/core/mapgen';
 import type {
   LingzhiAction, LingzhiBattle, LingzhiCard, LingzhiCardDef, LingzhiCharacterDef, LingzhiData, LingzhiLoadout,
   LingzhiMonster, LingzhiMonsterDef, LingzhiNode, LingzhiNodeKind, LingzhiRun, Powers,
@@ -32,16 +33,19 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const weakened = (n: number) => Math.floor(n * 0.75);
 const exposed = (n: number) => Math.floor(n * 1.5);
 
-/** 原 buildLingzhiDungeon：起点与守门层各一个节点；第 1–5 层三选一（战斗/休整/事件，45% 事件换成灵质空间），第 5 层是精英层。 */
+/** 从起点向上生长的分支回路：第 1–5 层每间房从（战斗/休整/事件，45% 事件换成灵质空间）抽取，第 5 层是精英层。 */
 function buildMap(s: LingzhiRun) {
-  s.nodes.push({ id: '0-1', floor: 0, lane: 1, kind: 'start' });
-  for (let y = 1; y < HEIGHT - 1; y++) {
-    const elite = y === HEIGHT - 2;
-    const kinds: LingzhiNodeKind[] = elite ? ['elite', 'rest', 'event'] : ['battle', 'rest', 'event'];
-    if (!elite && random(s) < 0.45) kinds[2] = 'space';
-    shuffle(s, kinds).forEach((kind, lane) => s.nodes.push({ id: `${y}-${lane}`, floor: y, lane, kind }));
+  for (const n of growMap(() => random(s), HEIGHT)) {
+    let kind: LingzhiNodeKind;
+    if (n.floor === 0) kind = 'start';
+    else if (n.floor === HEIGHT - 1) kind = 'boss';
+    else {
+      const elite = n.floor === HEIGHT - 2, kinds: LingzhiNodeKind[] = elite ? ['elite', 'rest', 'event'] : ['battle', 'rest', 'event'];
+      kind = kinds[Math.floor(random(s) * kinds.length)];
+      if (!elite && kind === 'event' && random(s) < 0.45) kind = 'space';
+    }
+    s.nodes.push({ ...n, kind });
   }
-  s.nodes.push({ id: `${HEIGHT - 1}-1`, floor: HEIGHT - 1, lane: 1, kind: 'boss' });
 }
 
 export function createLingzhiRun(loadout: LingzhiLoadout, seed: number): LingzhiRun {
@@ -53,11 +57,13 @@ export function createLingzhiRun(loadout: LingzhiLoadout, seed: number): Lingzhi
     messages: ['步入灵质回路，四周的灵质缓缓流转。'], nextId: 1,
   };
   buildMap(s);
+  const start = s.nodes.find(n => n.floor === 0)!;
+  s.floor = start.floor; s.lane = start.lane; s.visited = [start.id];
   s.deck = char.starter.map(id => instance(s, id));
   return s;
 }
 
-export function availableNodes(s: LingzhiRun): LingzhiNode[] { return s.phase === 'map' ? s.nodes.filter(n => n.floor === s.floor + 1) : []; }
+export function availableNodes(s: LingzhiRun): LingzhiNode[] { return s.phase === 'map' ? nextNodes(s.nodes, s.floor, s.lane, s.visited.at(-1)) : []; }
 export const lingzhiFloors = () => HEIGHT;
 
 /** 原 lingzhiMonstersForFloor：第 1–2 层初段、第 3–4 层中段、第 5 层精英，整组一起出现。 */

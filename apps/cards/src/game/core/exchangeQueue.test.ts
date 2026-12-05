@@ -25,7 +25,7 @@ test('real ecology individuals become distinct executable cards and goods reach 
   const done=acknowledgeDelivery(save,p.worldId,p.sequence);
   assert.equal(done.ecoDeliveries?.length,0);
   for(const id of ids){
-    const run=createRun('xiaohei',1,false,save.meta.ecoCards);const battle=reduceRun(run,{type:'enter',node:'0-1'});
+    const run=createRun('xiaohei',1,false,save.meta.ecoCards);const battle=reduceRun(run,{type:'enter',node:run.nodes.find(n=>n.floor===0)!.id});
     battle.battle!.hand=[{uid:'observed',card:id,upgraded:false}];battle.battle!.energy=10;
     assert.doesNotThrow(()=>reduceRun(battle,{type:'play',uid:'observed',target:'e1'}));
   }

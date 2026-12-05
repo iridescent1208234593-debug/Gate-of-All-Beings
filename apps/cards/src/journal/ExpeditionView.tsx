@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Crown, Flame, Gem, Heart, Moon, Orbit, Shield, ShoppingBag, Sparkles, Sprout, Swords, Undo2, X } from 'lucide-react';
 import { CARDS, NODE_NAMES, protagonistName } from '../game/core/content';
 import { availableNodes, canPlayCard, effectOf, intentText, seekerBonusOf } from '../game/core/engine';
+import { laneX, MAP_LANES, mapLinks, mapY } from '../game/core/mapgen';
 import { branchById, difficultyById, guildById, passiveTotal, weatherForFloor } from '../game/core/rebirthBonus';
 import { regionName } from '../game/core/rebirth';
 import { choicesFor, effectsText } from '../game/core/rebirthRooms';
@@ -32,13 +33,21 @@ export function ExpeditionView({ session, busy, onAction, onReturn, onError }: {
   const [target, setTarget] = useState('e1');
   const [hover, setHover] = useState<DropTarget | null>(null);
   const [modal, setModal] = useState<'deck' | 'return' | null>(null);
+  const route = useRef<HTMLDivElement>(null);
+  const lanes = run.nodes.some(n => n.from) ? MAP_LANES : Math.max(2, ...run.nodes.map(n => n.lane)) + 1;
+  useEffect(() => {
+    const el = route.current; if (!el) return;
+    const id = run.visited.at(-1);
+    const at = (id && el.querySelector<HTMLElement>(`[data-node="${id}"]`)) ?? el.querySelector<HTMLElement>('[data-floor="0"]');
+    if (at) el.scrollTop = at.offsetTop - el.clientHeight / 2;
+  }, [run.phase, run.floor]);
   const selectedTarget = b?.enemies.find(e => e.id === target && e.hp > 0)?.id ?? b?.enemies.find(e => e.hp > 0)?.id ?? '';
   const send = (a: Action) => { if (!busy) onAction(a); };
   const seeker = seekerBonusOf(run), weather = weatherForFloor(run.floor + 1), resonance = !!seeker?.daily && seeker.daily.element.element === weather;
   const bonusLine = seeker ? [`本命${seeker.element}`, passiveTotal(seeker, 'atkBonus') && `攻击 +${passiveTotal(seeker, 'atkBonus')}`, passiveTotal(seeker, 'defBonus') && `格挡 +${passiveTotal(seeker, 'defBonus')}`, passiveTotal(seeker, 'hpRegen') && `每回合回复 ${passiveTotal(seeker, 'hpRegen')}`].filter(Boolean).join(' · ') + `；同系牌 +2、相生 +1，${weather}系牌顺应天时 +1${resonance ? '，灵机共振再 +1' : ''}。` : '';
   const floors = Math.max(...run.nodes.map(n => n.floor)) + 1;
   const room = run.room;
-  const place = rebirth ? `重生之门 · 第 ${Math.max(1, run.floor + 1)} / ${floors} 层${regionName(Math.max(0, run.floor)) ? ' · ' + regionName(Math.max(0, run.floor)) : ''}` : `林间小径 · 第 ${Math.max(1, run.floor + 1)} / 10 层`;
+  const place = rebirth ? `重生之门 · 第 ${Math.max(1, run.floor + 1)} / ${floors} 层${regionName(Math.max(0, run.floor)) ? ' · ' + regionName(Math.max(0, run.floor)) : ''}` : `林间小径 · 第 ${Math.max(1, run.floor + 1)} / ${floors} 层`;
 
   /** 拖拽出牌：敌人身上直接打向它；拖到战场上，不需要目标的牌直接打出，需要目标但只剩一个敌人时打向它。 */
   function drop(uid: string, at: DropTarget | null) {
@@ -64,8 +73,8 @@ export function ExpeditionView({ session, busy, onAction, onReturn, onError }: {
       <div className="map-legend">{Object.entries(NODE_NAMES).filter(([k]) => rebirth || (k !== 'space' && k !== 'guardian')).map(([k, v]) => { const Icon = nodeIcons[k as NodeKind]; return <span key={k}><Icon size={16} />{v}</span>; })}</div>
       {run.relics.length > 0 && <div className="relic-list"><small>随身灵物</small>{run.relics.map(r => <span key={r}><Gem size={14} />{r}</span>)}</div>}
       <small className="subtle">{rebirth ? '第 5–9 层各有一位区域守门者，击败第 11 层的守门者推开重生之门。' : '走到守门者就算走通。'}<br />两段路之间可以随时{rebirth ? '离开' : '折返'}，回会馆写进众生牌录。</small></aside>
-      <div className="route-scroll"><div className="route-map"><svg viewBox={`0 0 400 ${floors * 100}`} preserveAspectRatio="none" aria-hidden="true">{run.nodes.filter(n => n.floor < floors - 1).flatMap(n => run.nodes.filter(m => m.floor === n.floor + 1 && (m.kind === 'boss' || Math.abs(m.lane - n.lane) <= 1)).map(m => <line key={n.id + m.id} x1={65 + n.lane * 135} y1={50 + n.floor * 100} x2={65 + m.lane * 135} y2={50 + m.floor * 100} className={run.visited.includes(n.id) && run.visited.includes(m.id) ? 'walked' : ''} />))}</svg>
-        {run.nodes.map(n => { const Icon = nodeIcons[n.kind]; const enabled = availableNodes(run).some(a => a.id === n.id); return <button key={n.id} style={{ left: `${(65 + n.lane * 135) / 4}%`, top: `${(50 + n.floor * 100) / floors}%` }} disabled={!enabled || busy} className={`map-node ${enabled ? 'available' : ''} ${run.visited.includes(n.id) ? 'visited' : ''} ${n.kind === 'boss' || n.kind === 'guardian' ? 'boss' : ''}`} onClick={() => { send({ type: 'enter', node: n.id }); setTarget('e1'); }} aria-label={`第${n.floor + 1}层 ${NODE_NAMES[n.kind]} 路线${n.lane + 1}`}><Icon size={22} /><span>{n.floor + 1} · {NODE_NAMES[n.kind]}</span></button>; })}</div></div>
+      <div className="route-scroll" ref={route}><div className="route-map" style={{ height: `${(floors - 1) * 100 + 60}px` }}><svg viewBox={`0 0 400 ${(floors - 1) * 100 + 60}`} preserveAspectRatio="none" aria-hidden="true">{mapLinks(run.nodes).map(([a, b]) => <line key={a.id + b.id} x1={laneX(a.lane, lanes)} y1={mapY(a.floor, floors)} x2={laneX(b.lane, lanes)} y2={mapY(b.floor, floors)} className={run.visited.includes(a.id) && run.visited.includes(b.id) ? 'walked' : ''} />)}</svg>
+        {run.nodes.map(n => { const Icon = nodeIcons[n.kind]; const enabled = availableNodes(run).some(a => a.id === n.id); return <button key={n.id} data-node={n.id} data-floor={n.floor} style={{ left: `${laneX(n.lane, lanes) / 4}%`, top: mapY(n.floor, floors) }} disabled={!enabled || busy} className={`map-node ${enabled ? 'available' : ''} ${run.visited.includes(n.id) ? 'visited' : ''} ${n.kind === 'boss' || n.kind === 'guardian' ? 'boss' : ''}`} onClick={() => { send({ type: 'enter', node: n.id }); setTarget('e1'); }} aria-label={`第${n.floor + 1}层 ${NODE_NAMES[n.kind]} 路线${n.lane + 1}`}><Icon size={22} /><span>{n.floor + 1} · {NODE_NAMES[n.kind]}</span></button>; })}</div></div>
     </section>}
 
     {run.phase === 'battle' && b && <section className="battle-screen"><div className="battle-heading"><span className="eyebrow">{rebirth ? `${regionName(run.floor) ?? '重生之门 · 试炼'} · 天时${weather}${resonance ? ' · 灵机共振' : ''}` : '林间试炼'}</span><span>第 {b.turn} 回合 · 你的行动</span></div>

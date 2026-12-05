@@ -35,7 +35,7 @@ const KEEP = ['health', 'maxHealth', 'addCard', 'treasure'];
 const KIND: Record<string, string> = { M: 'battle', E: 'elite', C: 'rest', S: 'shop', V: 'event', Z: 'space', T: 'battle', B: 'guardian' };
 const rand = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 
-test('地图：每层房型都在原 generateGraph 该层可能出现的房型内；第 5–9 层各一间区域守门者，第 11 层最终守门者', () => {
+test('地图：自下而上生长的分支图，20–30 个节点；每层房型都在原 generateGraph 该层可能出现的房型内；第 5–9 层各一间区域守门者，第 11 层最终守门者', () => {
   const allowed: Set<string>[] = Array.from({ length: 10 }, () => new Set());
   for (let i = 0; i < 400; i++) {
     const graph = DG.generateGraph({ width: 6, height: 10, minRooms: 3, maxRooms: 4 });
@@ -43,13 +43,16 @@ test('地图：每层房型都在原 generateGraph 该层可能出现的房型�
   }
   for (let seed = 1; seed <= 200; seed++) {
     const s = createRebirthRun('木', seed);
+    assert.ok(s.nodes.length >= 20 && s.nodes.length <= 30, `地图 ${s.nodes.length} 个节点`);
     for (let f = 0; f < 10; f++) {
       const nodes = s.nodes.filter(n => n.floor === f);
-      assert.equal(nodes.length, 3);
+      assert.ok(nodes.length > 0, `第 ${f + 1} 层`);
       for (const n of nodes) assert.ok(allowed[f].has(n.kind), `第 ${f + 1} 层 ${n.kind} 不在原房型 ${[...allowed[f]]}`);
       assert.equal(nodes.filter(n => n.kind === 'guardian').length, [5, 6, 7, 8, 9].includes(f + 1) ? 1 : 0);
+      for (const n of nodes) assert.ok(s.nodes.some(m => m.floor === f + 1 && m.from?.includes(n.id)), `${n.id} 没有向前的路`);
     }
     assert.deepEqual(s.nodes.filter(n => n.floor === 10).map(n => n.kind), ['boss']);
+    assert.deepEqual(s.nodes.find(n => n.floor === 10)!.from!.sort(), s.nodes.filter(n => n.floor === 9).map(n => n.id).sort());
   }
   for (let f = 0; f < 10; f++) assert.deepEqual(rooms.regionBossPool(f), EN.regionBossPools[[5, 6, 7, 8, 9].indexOf(f + 1)] ?? []);
 });
@@ -185,7 +188,8 @@ test('休憩：休整回复最大生命 30%（向下取整），也可以移除�
   assert.equal(removed.deck.length, rest.deck.length - 1);
   let s = createRebirthRun({ element: '金', guild: 'liushi' }, 3);
   const guardian = s.nodes.find(n => n.kind === 'guardian')!;
-  s.floor = guardian.floor - 1; s.lane = guardian.lane;
+  const parent = s.nodes.find(n => guardian.from!.includes(n.id))!;
+  s.floor = parent.floor; s.lane = parent.lane; s.visited = [parent.id];
   s = reduceRun(s, { type: 'enter', node: guardian.id });
   assert.equal(s.phase, 'battle');
   assert.ok(rooms.regionBossPool(guardian.floor).includes(s.battle!.enemies[0].name));

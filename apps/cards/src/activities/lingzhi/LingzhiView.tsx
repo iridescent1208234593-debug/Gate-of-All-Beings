@@ -2,9 +2,10 @@
  * 灵质修行的开局与局内画面。沿用众生牌录 / 入世历练已有的版式与样式类（run-toolbar、map-layout、battle-screen、encounter、spirit-card），
  * 不引入新视觉；只读写 LingzhiRun，结束时由众生牌录把结果写回世界。
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Flame, Gem, Heart, Moon, Orbit, Shield, Sparkles, Sprout, Swords, Undo2 } from 'lucide-react';
 import { Forest } from '../../game/Forest';
+import { laneX, MAP_LANES, mapLinks, mapY } from '../../game/core/mapgen';
 import { Portrait } from '../../game/CardTile';
 import { Modal } from '../../journal/ExpeditionView';
 import { availableNodes, canPlay, LINGZHI, LINGZHI_CARDS, LINGZHI_CHARACTERS, lingzhiFloors, lingzhiIntentText, OPEN_CHARACTERS } from './engine';
@@ -36,7 +37,14 @@ export function LingzhiView({ session, busy, onAction, onReturn }: { session: Li
   const run = session.state, b = run.battle, who = LINGZHI_CHARACTERS[run.character];
   const [target, setTarget] = useState('enemy0');
   const [modal, setModal] = useState<'deck' | 'return' | null>(null);
-  const floors = lingzhiFloors();
+  const floors = lingzhiFloors(), route = useRef<HTMLDivElement>(null);
+  const lanes = run.nodes.some(n => n.from) ? MAP_LANES : Math.max(2, ...run.nodes.map(n => n.lane)) + 1;
+  useEffect(() => {
+    const el = route.current; if (!el) return;
+    const id = run.visited.at(-1);
+    const at = (id && el.querySelector<HTMLElement>(`[data-node="${id}"]`)) ?? el.querySelector<HTMLElement>('[data-floor="0"]');
+    if (at) el.scrollTop = at.offsetTop - el.clientHeight / 2;
+  }, [run.phase, run.floor]);
   const selected = b && b.monsters[Number(target.replace('enemy', ''))]?.hp > 0 ? target : b ? `enemy${Math.max(0, b.monsters.findIndex(m => m.hp > 0))}` : target;
   const send = (a: LingzhiAction) => { if (!busy) onAction(a); };
   const open = new Set(availableNodes(run).map(n => n.id));
@@ -50,9 +58,9 @@ export function LingzhiView({ session, busy, onAction, onReturn }: { session: Li
 
     {run.phase === 'map' && <section className="map-layout"><aside><span className="eyebrow">SPIRIT CIRCUIT</span><h1>灵质回路</h1><p>{who.passive.name}：{who.passive.desc}<br />选择下一处亮起的节点。</p>
       <div className="map-legend">{(['battle', 'elite', 'rest', 'event', 'space', 'boss'] as const).map(k => { const Icon = nodeIcons[k]; return <span key={k}><Icon size={16} />{NODE_NAMES[k]}</span>; })}</div>
-      <small className="subtle">每一层都可以走到下一层任一节点。事件与灵质空间这一版只停留、不结算。<br />两段路之间可以随时离开，回会馆写进众生牌录。</small></aside>
-      <div className="route-scroll"><div className="route-map"><svg viewBox={`0 0 400 ${floors * 100}`} preserveAspectRatio="none" aria-hidden="true">{run.nodes.filter(n => n.floor < floors - 1).flatMap(n => run.nodes.filter(m => m.floor === n.floor + 1).map(m => <line key={n.id + m.id} x1={65 + n.lane * 135} y1={50 + n.floor * 100} x2={65 + m.lane * 135} y2={50 + m.floor * 100} className={run.visited.includes(n.id) && run.visited.includes(m.id) ? 'walked' : ''} />))}</svg>
-        {run.nodes.map(n => { const Icon = nodeIcons[n.kind]; const enabled = open.has(n.id); return <button key={n.id} style={{ left: `${(65 + n.lane * 135) / 4}%`, top: `${(50 + n.floor * 100) / floors}%` }} disabled={!enabled || busy} className={`map-node ${enabled ? 'available' : ''} ${run.visited.includes(n.id) ? 'visited' : ''} ${n.kind === 'boss' ? 'boss' : ''}`} onClick={() => { send({ type: 'enter', node: n.id }); setTarget('enemy0'); }} aria-label={`第${n.floor}层 ${NODE_NAMES[n.kind]} 路线${n.lane + 1}`}><Icon size={22} /><span>{n.floor} · {NODE_NAMES[n.kind]}</span></button>; })}</div></div>
+      <small className="subtle">沿着亮起的路线逐层向上。事件与灵质空间这一版只停留、不结算。<br />两段路之间可以随时离开，回会馆写进众生牌录。</small></aside>
+      <div className="route-scroll" ref={route}><div className="route-map" style={{ height: `${(floors - 1) * 100 + 60}px` }}><svg viewBox={`0 0 400 ${(floors - 1) * 100 + 60}`} preserveAspectRatio="none" aria-hidden="true">{mapLinks(run.nodes).map(([a, b]) => <line key={a.id + b.id} x1={laneX(a.lane, lanes)} y1={mapY(a.floor, floors)} x2={laneX(b.lane, lanes)} y2={mapY(b.floor, floors)} className={run.visited.includes(a.id) && run.visited.includes(b.id) ? 'walked' : ''} />)}</svg>
+        {run.nodes.map(n => { const Icon = nodeIcons[n.kind]; const enabled = open.has(n.id); return <button key={n.id} data-node={n.id} data-floor={n.floor} style={{ left: `${laneX(n.lane, lanes) / 4}%`, top: mapY(n.floor, floors) }} disabled={!enabled || busy} className={`map-node ${enabled ? 'available' : ''} ${run.visited.includes(n.id) ? 'visited' : ''} ${n.kind === 'boss' ? 'boss' : ''}`} onClick={() => { send({ type: 'enter', node: n.id }); setTarget('enemy0'); }} aria-label={`第${n.floor}层 ${NODE_NAMES[n.kind]} 路线${n.lane + 1}`}><Icon size={22} /><span>{n.floor} · {NODE_NAMES[n.kind]}</span></button>; })}</div></div>
     </section>}
 
     {run.phase === 'battle' && b && <section className="battle-screen"><div className="battle-heading"><span className="eyebrow">灵质回路 · 第 {run.floor} 层</span><span>第 {b.turn} 回合 · 你的行动</span></div>

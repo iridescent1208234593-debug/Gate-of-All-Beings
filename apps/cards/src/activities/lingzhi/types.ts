@@ -47,7 +47,7 @@ export interface LingzhiMonster {
 
 /** 原地图节点类型：起点、战斗、精英、休整、事件、灵质空间、守门者。 */
 export type LingzhiNodeKind = 'start' | 'battle' | 'elite' | 'rest' | 'event' | 'space' | 'boss';
-export interface LingzhiNode { id: string; floor: number; lane: number; kind: LingzhiNodeKind }
+export interface LingzhiNode { id: string; floor: number; lane: number; kind: LingzhiNodeKind; /** 生成时的上层父节点；旧存档没有。 */ from?: string[] }
 
 export interface LingzhiBattle {
   monsters: LingzhiMonster[]; turn: number; energy: number; block: number; powers: Powers;

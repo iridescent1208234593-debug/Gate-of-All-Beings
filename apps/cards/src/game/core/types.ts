@@ -18,7 +18,7 @@ export interface CardUpgrade { name: string; cost: number; text: string; effect:
 export interface Card { id: string; name: string; owner: HeroId | 'all'; cost: number; type: '攻击' | '技能' | '能力'; text: string; glyph: string; effect: Effect; exhaust?: boolean; target?: 'single'|'all'|'self'; condition?: CardCondition; conditionPct?: number; school?: AbilitySystem; element?: Element; source?: string; /** 显式升级定义（轮回卡）；没有时按通用精进规则。 */ upgrade?: CardUpgrade; }
 export interface CardInstance { uid: string; card: string; upgraded: boolean; }
 export interface Character { id: HeroId; characterId: number; element: Element; abilitySystems: AbilitySystem[]; name: string; subtitle: string; description: string; quote: string; hp: number; relic: string; relicText: string; starter: string[]; }
-export interface MapNode { id: string; floor: number; lane: number; kind: NodeKind; }
+export interface MapNode { id: string; floor: number; lane: number; kind: NodeKind; /** 生成时的上层父节点；旧存档没有。 */ from?: string[]; }
 /** 轮回敌人的一步意图（与原重生之门同义）。 */
 export interface Intent { damage?: number; block?: number; weak?: number; vulnerable?: number; strength?: number; regen?: number; heal?: number; }
 export interface Enemy { vulnerable?: number; id: string; name: string; hp: number; maxHp: number; block: number; weak: number; poison: number; intent: 'attack' | 'guard'; damage: number;
