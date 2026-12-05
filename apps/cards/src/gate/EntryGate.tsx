@@ -38,7 +38,6 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFra
   const fallbackPlaying = useRef(true);
   const fallbackTime = useRef(0);
   const spoken = useRef(false);
-  const rangeRef = useRef<HTMLInputElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   const themeRef = useRef<ThemeMode>('original');
   const lastUiUpdate = useRef(0);
@@ -157,6 +156,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFra
           autoplay: false,
           layers: GATE_LAYERS,
           interactive: true,
+          pointerFollow: true,
           scrollFriendly: false,
           pixelRatio: 1.5,
           onFrame: ({ t }) => {
@@ -211,7 +211,6 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFra
   }, [paused]);
 
   const seconds = Math.min(DURATION, clock);
-  useEffect(() => { window.LXHIntro.syncProgress(rangeRef.current, seconds, DURATION); }, [seconds]);
   useEffect(() => {
     if (sceneReady && seconds >= MIN_WAIT) setGateOpen(true);
   }, [sceneReady, seconds]);
@@ -221,15 +220,6 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFra
     spoken.current = true;
     speakGreeting(GREETING);
   }, [leaving, music.muted, unlocked, seconds]);
-
-  function seek(value: number) {
-    const next = Math.max(0, Math.min(DURATION, value));
-    fallbackPlaying.current = false;
-    fallbackTime.current = next;
-    sceneRef.current?.seek(next);
-    setClock(next);
-    if (next >= MIN_WAIT) setGateOpen(true);
-  }
 
   return (
     <section className={`gate ${leaving ? 'is-leaving' : ''}`} aria-label="众生之门 开场" data-credits-ready="" data-show-credits={showCredits ? "" : undefined}>
@@ -270,25 +260,12 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFra
         <p className="gate-eyebrow">罗小黑战记 · 非商业同人</p>
         <h1 className="gate-title">众生之门</h1>
         <p className="gate-subtitle">THE GATE OF ALL BEINGS</p>
-        <p className="gate-hint">单指旋转 · 双指缩放</p>
-        <button className="gate-enter" disabled={!gateOpen} onClick={onEnter}>进入众生之门</button>
-        <p className="gate-progress">
+        <p className="gate-hint">移动鼠标 · 光门轻随</p>
+        <button className="gate-enter" disabled={!gateOpen} onClick={onEnter}>
+          进入众生之门
+        </button>
+        <p className="gate-progress" aria-live="polite">
           <span>{gateOpen ? '门已开启' : sceneReady ? '正在开启众生之门…' : '正在准备开场…'}</span>
-          <span className="gate-bar lxh-intro-track">
-            <input
-              ref={rangeRef}
-              className="gate-range lxh-intro-range"
-              type="range"
-              min={0}
-              max={DURATION}
-              step={0.05}
-              value={seconds}
-              aria-label="开场动画进度"
-              aria-valuetext={`${seconds.toFixed(1)} / ${DURATION} 秒`}
-              onChange={event => seek(Number(event.target.value))}
-            />
-          </span>
-          <span className="gate-progress-time"><time>{window.LXHIntro.formatTime(seconds)}</time><span>/</span><time>{window.LXHIntro.formatTime(DURATION)}</time></span>
         </p>
       </div>
       <button ref={skipRef} className="gate-skip lxh-intro-skip" type="button">跳过 ↘</button>

@@ -109,6 +109,47 @@
   pointer-events: auto;
 }
 
+.gate-onboarding .account-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(36 * var(--onboarding-unit));
+  transform: translateY(calc(-48 * var(--onboarding-unit)));
+  text-align: center;
+}
+.gate-onboarding .account-missing__text {
+  margin: 0;
+  font-size: calc(32 * var(--onboarding-unit));
+  line-height: 1.5;
+  color: var(--field-cream);
+  letter-spacing: 0.04em;
+}
+.gate-onboarding .account-missing__actions {
+  display: flex;
+  gap: calc(28 * var(--onboarding-unit));
+}
+.gate-onboarding .account-missing__button {
+  padding: calc(18 * var(--onboarding-unit)) calc(46 * var(--onboarding-unit));
+  font-family: inherit;
+  font-size: calc(26 * var(--onboarding-unit));
+  color: var(--field-cream);
+  background: transparent;
+  border: calc(2 * var(--onboarding-unit)) solid rgb(253 249 228 / 55%);
+  border-radius: calc(14 * var(--onboarding-unit));
+  cursor: pointer;
+  transition: background 160ms var(--ease-soft), border-color 160ms var(--ease-soft);
+}
+.gate-onboarding .account-missing__button.is-primary {
+  background: var(--id-orange);
+  border-color: var(--id-orange);
+}
+.gate-onboarding .account-missing__button:hover {
+  border-color: var(--field-cream);
+}
+.gate-onboarding .account-missing__button:focus-visible {
+  outline: calc(4 * var(--onboarding-unit)) solid rgb(253 249 228 / 85%);
+  outline-offset: calc(5 * var(--onboarding-unit));
+}
 .gate-onboarding .login-form {
   position: relative;
   display: flex;

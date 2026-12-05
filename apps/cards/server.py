@@ -14,6 +14,9 @@ import urllib.parse
 import urllib.request
 import http.cookies
 import base64
+import hashlib
+import hmac
+import threading
 from email import policy
 from email.parser import BytesParser
 from datetime import datetime, timezone
@@ -188,6 +191,78 @@ def _get_session(handler):
 def _shared_user(handler):
     payload = hx_sso.read_cookie(handler.headers)
     return resolve_sso_identity(payload, DATA_ROOT) if payload else None
+
+
+# ========== 会馆账号：用户名查重与密码登录 ==========
+# 只读会馆 users.db；密码哈希格式与会馆 server_huiguan.py 的 hash_password 一致。
+ACCOUNT_DB = str(huiguan_data_dir(DATA_ROOT) / "users.db")
+LOGIN_WINDOW = 600
+LOGIN_MAX_FAILS = 10
+login_fails: dict[str, list[float]] = {}
+login_lock = threading.Lock()
+
+
+def _account_db():
+    conn = sqlite3.connect(f"file:{ACCOUNT_DB}?mode=ro", uri=True, timeout=5)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def find_login_account(identifier):
+    """按会馆规则找账号：本地用户名精确匹配，否则 USSO 昵称/邮箱唯一匹配。"""
+    key = (identifier or "").strip()
+    if not key:
+        return None
+    try:
+        with closing(_account_db()) as conn:
+            row = conn.execute(
+                "SELECT uid, username, nickname, status, pass_hash FROM local_users WHERE username=?", (key,)
+            ).fetchone()
+            if row:
+                return {"kind": "local", "uid": str(row["uid"]), "name": row["nickname"] or row["username"],
+                        "status": row["status"], "hash": row["pass_hash"]}
+            try:
+                rows = conn.execute(
+                    "SELECT DISTINCT u.user_id, u.nickname, p.pass_hash FROM users u "
+                    "JOIN usso_passwords p ON p.user_id = u.user_id "
+                    "LEFT JOIN account_emails e ON e.kind='usso' AND e.uid=CAST(u.user_id AS TEXT) "
+                    "WHERE lower(u.nickname)=lower(?) OR lower(u.email)=lower(?) OR lower(e.email_norm)=lower(?)",
+                    (key, key, key),
+                ).fetchall()
+            except sqlite3.OperationalError:
+                return None
+            if len(rows) == 1:
+                return {"kind": "usso", "uid": str(rows[0]["user_id"]), "name": rows[0]["nickname"],
+                        "status": "active", "hash": rows[0]["pass_hash"]}
+    except sqlite3.Error:
+        return None
+    return None
+
+
+def verify_password(password, stored):
+    try:
+        method, salt, digest = stored.split("$", 2)
+        salt_b = bytes.fromhex(salt)
+        if method == "scrypt":
+            h = hashlib.scrypt(password.encode("utf-8"), salt=salt_b, n=16384, r=8, p=1, dklen=32)
+        else:
+            h = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_b, 200000, dklen=32)
+        return hmac.compare_digest(h.hex(), digest)
+    except Exception:
+        return False
+
+
+def login_throttled(key):
+    now = time.time()
+    with login_lock:
+        recent = [t for t in login_fails.get(key, []) if now - t < LOGIN_WINDOW]
+        login_fails[key] = recent
+        return len(recent) >= LOGIN_MAX_FAILS
+
+
+def login_failed(key):
+    with login_lock:
+        login_fails.setdefault(key, []).append(time.time())
 
 
 def _owned_ocs(user):
@@ -451,6 +526,9 @@ class OAuthHandler(BaseStaticHandler):
     @_oc_api
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        if path in ("/api/gate/account", "/api/gate/login"):
+            return self._gate_account(path)
+
         if path == "/api/update-feedback":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -537,6 +615,44 @@ class OAuthHandler(BaseStaticHandler):
         self._json_resp(200, {"ok": True, "owner": owner, "identity": _public_identity(gate_identity),
                               "identities": [_public_identity(item) for item in roster]})
 
+    def _gate_account(self, path):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 4096:
+                return self._json_resp(413, {"error": "请求无效"})
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(body, dict):
+                raise ValueError("invalid body")
+        except (ValueError, UnicodeError):
+            return self._json_resp(400, {"error": "请求格式无效"})
+        username = str(body.get("username", "")).strip()[:64]
+        if not username:
+            return self._json_resp(400, {"error": "请输入用户名"})
+        account = find_login_account(username)
+        if path == "/api/gate/account":
+            return self._json_resp(200, {"exists": bool(account), "name": account["name"] if account else ""})
+        password = str(body.get("password", ""))[:128]
+        ip = self.client_address[0]
+        throttle_key = f"{ip}|{username.lower()}"
+        if login_throttled(throttle_key):
+            return self._json_resp(429, {"error": "尝试次数过多，请 10 分钟后再试"})
+        if not account or not password or not verify_password(password, account["hash"]):
+            login_failed(throttle_key)
+            return self._json_resp(401, {"error": "用户名或密码错误"})
+        if account["status"] != "active":
+            return self._json_resp(403, {"error": "该账号已被封禁"})
+        cookie = http.cookies.SimpleCookie()
+        cookie["hx_sso"] = hx_sso.make_token(account["uid"], account["kind"], account["name"])
+        cookie["hx_sso"]["path"] = "/"
+        cookie["hx_sso"]["httponly"] = True
+        cookie["hx_sso"]["samesite"] = "Lax"
+        cookie["hx_sso"]["max-age"] = hx_sso.MAX_AGE
+        if COOKIE_SECURE:
+            cookie["hx_sso"]["secure"] = True
+            cookie["hx_sso"]["domain"] = hx_sso.COOKIE_DOMAIN
+        return self._json_resp(200, {"ok": True, "user": {"kind": account["kind"], "uid": account["uid"], "name": account["name"]}},
+                               cookies=[cookie["hx_sso"].OutputString()])
+
     def _roster_action(self, user, action):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -564,11 +680,13 @@ class OAuthHandler(BaseStaticHandler):
         self._json_resp(200, {"ok": True, "owner": owner, "identity": _public_identity(active),
                               "identities": [_public_identity(item) for item in roster]})
 
-    def _json_resp(self, status, data):
+    def _json_resp(self, status, data, cookies=()):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        for header in cookies:
+            self.send_header("Set-Cookie", header)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

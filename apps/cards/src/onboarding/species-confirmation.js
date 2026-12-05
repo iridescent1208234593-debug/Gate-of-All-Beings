@@ -22,6 +22,7 @@ export function createSpeciesConfirmation({ root, onConfirm, profile }) {
       <label>种族<input name="family" maxlength="40" autocomplete="off" list="species-family-options" placeholder="例如：鸦科、龙族" /></label>
       <label>细分（可选）<input name="sub" maxlength="40" autocomplete="off" list="species-sub-options" placeholder="例如：三足乌" /></label>
     </div>
+    <label>角色名称<input name="display_name" maxlength="60" autocomplete="off" placeholder="例如：白鸦" /></label>
     <label>备注（可选）<input name="note" maxlength="120" autocomplete="off" placeholder="例如：上古鸦科神鸟后裔" /></label>
     <datalist id="species-family-options">${FAMILY_SUGGESTIONS.flatMap(group => group.items).map(item => `<option value="${escape(item)}"></option>`).join('')}</datalist>
     <datalist id="species-sub-options"></datalist>
@@ -52,12 +53,18 @@ export function createSpeciesConfirmation({ root, onConfirm, profile }) {
   }
   function confirm() {
     const next = speciesFields(parts());
+    const displayName = fields('display_name').value.trim();
+    if (!displayName) {
+      error.textContent = '请填写角色名称。';
+      fields('display_name').focus();
+      return;
+    }
     if (!next.species_kind || (next.species_kind !== HUMAN && !next.species_family)) {
       error.textContent = kindChoice === '' && !next.species_kind ? '请填写族类名称。' : '请填写种族，例如：鸦科。';
       (kindChoice === '' && !next.species_kind ? fields('kind') : fields('family')).focus();
       return;
     }
-    try { updatePlayerProfile(next); }
+    try { updatePlayerProfile({ ...next, display_name: displayName }); }
     catch { error.textContent = '本地存档未能保存，请释放浏览器空间后重试。'; return; }
     dialog.close();
     onConfirm(pendingFrame);
@@ -73,6 +80,7 @@ export function createSpeciesConfirmation({ root, onConfirm, profile }) {
       const current = speciesParts(getPlayerProfile());
       kindChoice = !current.kind || current.kind === HUMAN || current.kind === YAOJING ? current.kind || HUMAN : '';
       fields('kind').value = kindChoice === '' ? current.kind : '';
+      fields('display_name').value = getPlayerProfile().display_name || '';
       fields('family').value = current.family;
       fields('sub').value = current.sub;
       fields('note').value = current.note;

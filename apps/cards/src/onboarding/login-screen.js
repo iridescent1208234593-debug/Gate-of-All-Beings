@@ -48,7 +48,7 @@ export function createLoginScreen({ root, onSubmit }) {
     counter.classList.toggle('is-active', length > 0);
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     if (event) event.preventDefault();
     if (submitted) return;
 
@@ -61,7 +61,15 @@ export function createLoginScreen({ root, onSubmit }) {
 
     submitted = true;
     clearError();
-    if (typeof onSubmit === 'function') onSubmit(result.value);
+    if (typeof onSubmit !== 'function') return;
+    try {
+      await onSubmit(result.value);
+    } catch (error) {
+      // 账号服务异常时允许重试，不能卡在已提交状态
+      submitted = false;
+      showError(error && error.message ? error.message : '网络异常，请稍后再试');
+      input.focus();
+    }
   }
 
   listen(form, 'submit', handleSubmit);

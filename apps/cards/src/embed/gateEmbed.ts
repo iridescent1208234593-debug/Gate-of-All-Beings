@@ -78,6 +78,8 @@ export interface GateSceneOptions {
   interactive?: boolean;
   /** Preserve page wheel/vertical-touch scrolling while retaining mouse rotation. */
   scrollFriendly?: boolean;
+  /** 不做拖拽/缩放，只让视角跟随鼠标做小幅偏转（开场门用）。 */
+  pointerFollow?: boolean;
   /** Centre the complete artwork, rather than the source artboard, for homepage morphing. */
   centerModel?: boolean;
   pixelRatio?: number;
@@ -342,7 +344,42 @@ export function createScene(container: HTMLElement, options: GateSceneOptions = 
   const ZMAX = 3;
   const clampZoom = (value: number) => Math.max(ZMIN, Math.min(ZMAX, value));
   const interactive = options.interactive !== false;
-  if (interactive) renderer.domElement.style.touchAction = options.scrollFriendly ? 'pan-y pinch-zoom' : 'none';
+  /** 跟随鼠标的轻偏转（最大 5°）：不夺取指针，也不改变缩放。 */
+  const follow = interactive && options.pointerFollow === true;
+  const MAX_TILT = (5 * Math.PI) / 180;
+  let targetX = 0;
+  let targetY = 0;
+  let followRaf = 0;
+  const followTick = () => {
+    followRaf = 0;
+    if (destroyed) return;
+    const k = 0.12;
+    rotX += (targetX - rotX) * k;
+    rotY += (targetY - rotY) * k;
+    if (Math.abs(targetX - rotX) < 4e-4 && Math.abs(targetY - rotY) < 4e-4) {
+      rotX = targetX;
+      rotY = targetY;
+    }
+    draw();
+    if (rotX !== targetX || rotY !== targetY) followRaf = requestAnimationFrame(followTick);
+  };
+  const followMove = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return;
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
+    targetY = nx * MAX_TILT;
+    targetX = ny * MAX_TILT * 0.6;
+    options.onRotate?.();
+    if (!followRaf) followRaf = requestAnimationFrame(followTick);
+  };
+  const followLeave = () => {
+    targetX = 0;
+    targetY = 0;
+    if (!followRaf) followRaf = requestAnimationFrame(followTick);
+  };
+  if (interactive && !follow) renderer.domElement.style.touchAction = options.scrollFriendly ? 'pan-y pinch-zoom' : 'none';
 
   // 正交相机下 1 像素对应的世界单位随 zoom 收缩：捏合缩放与双指平移据此换算锚点，保证手指下的内容不动
   const metrics = (value: number) => {
@@ -473,7 +510,11 @@ export function createScene(container: HTMLElement, options: GateSceneOptions = 
     }
   };
 
-  if (interactive) {
+  if (follow) {
+    // 监听 window 而不是画布：按钮、文字盖在画布上时指针事件不会落到画布，视角跟随会中断
+    window.addEventListener('pointermove', followMove);
+    document.documentElement.addEventListener('pointerleave', followLeave);
+  } else if (interactive) {
     container.addEventListener('pointerdown', down);
     container.addEventListener('pointermove', move);
     container.addEventListener('pointerup', up);
@@ -671,8 +712,12 @@ export function createScene(container: HTMLElement, options: GateSceneOptions = 
       if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(followRaf);
       observer.disconnect();
-      if (interactive) {
+      if (follow) {
+        window.removeEventListener('pointermove', followMove);
+        document.documentElement.removeEventListener('pointerleave', followLeave);
+      } else if (interactive) {
         container.removeEventListener('pointerdown', down);
         container.removeEventListener('pointermove', move);
         container.removeEventListener('pointerup', up);

@@ -17,7 +17,7 @@
 @media(hover:hover) and (pointer:fine){.gate-hint{display:none}}
 .gate-enter{margin-top:11px;padding:11px 32px;font:inherit;font-size:13px;letter-spacing:.34em;text-indent:.34em;color:var(--lxh-entry-paper,#fdf9e4);background:rgb(255 182 73 / 14%);border:1px solid rgb(255 182 73 / 72%);border-radius:999px;cursor:pointer;transition:background .3s ease,border-color .3s ease,box-shadow .3s ease,color .3s ease}
 .gate-enter:hover:not(:disabled),.gate-enter:focus-visible:not(:disabled){background:rgb(255 182 73 / 25%);border-color:var(--lxh-entry-accent,#ffb649);box-shadow:0 0 34px rgb(255 182 73 / 28%);outline:none}
-.gate-enter:disabled{opacity:.45;cursor:progress}
+.gate-enter:disabled{cursor:progress;color:rgb(253 249 228 / 55%);background:rgb(255 255 255 / 6%);border-color:rgb(255 255 255 / 18%)}
 .gate-skip{position:absolute;right:24px;bottom:20px}
 .gate-progress{margin:0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:9.5px;letter-spacing:3px;text-indent:3px;color:#fdfbe58c}
 .gate-bar{position:relative;display:block;width:206px;height:24px}

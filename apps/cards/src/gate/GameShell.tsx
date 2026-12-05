@@ -130,6 +130,12 @@ function GateFlow() {
     await finishIdentity({ ...identity, id: '' }, image);
     setCreatingNew(false);
   }
+  async function existingAccount() {
+    // 会馆账号已登录：重读资料后交回开门路由，已有角色直接进门、没有才去选族
+    setCreatingNew(false);
+    await profile.refresh();
+    setPhase('routing');
+  }
   return <>
     {entered && <div className={`gate-destination${appActive ? ' is-active' : ''}`} aria-hidden={!destinationVisible} inert={!destinationVisible}>
       <LoadBoundary page><Suspense fallback={<div className="gate-transition-black" aria-hidden="true" />}>
@@ -137,10 +143,14 @@ function GateFlow() {
         {profile.error || '正在读取玩家资料…'}
         {profile.error && <button type="button" onClick={() => void profile.refresh()}>重新读取</button>}
       </div> : creatingNew ? phase !== 'onboarding' ? null : <PlayerOnboarding key={`new:${accountScope(profile.account)}`} initialIdentity={{ ...EMPTY_IDENTITY }}
-          onComplete={finishNew} onCancel={() => { setCreatingNew(false); returnToGate(); }} />
+          onComplete={finishNew} onExistingAccount={existingAccount}
+          signedIn={profile.account.logged_in} accountName={profile.account.name || profile.account.nickname || ''}
+          onCancel={() => { setCreatingNew(false); returnToGate(); }} />
       : identityComplete(profile.identity) && appActive ? <GameApp onReturnGate={returnToGate} onCreateIdentity={createWithOpening} onReady={revealAppWhenReady} /> :
         (phase === 'onboarding' || phase === 'destination') ? <PlayerOnboarding key={accountScope(profile.account)} initialIdentity={profile.identity}
-          onComplete={finishIdentity} onCancel={returnToGate} /> : null}
+          onComplete={finishIdentity} onExistingAccount={existingAccount}
+          signedIn={profile.account.logged_in} accountName={profile.account.name || profile.account.nickname || ''}
+          onCancel={returnToGate} /> : null}
       </Suspense></LoadBoundary>
       {accountReminder && !profile.account.logged_in && <AccountLinkReminder onContinue={() => setAccountReminder(false)} />}
       {entered && profile.resolved && profile.error && <div className="gate-profile-status" role="status">{profile.error}<button type="button" onClick={() => void profile.refresh()}>重试</button></div>}
