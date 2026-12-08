@@ -308,6 +308,8 @@ def ensure_sticker_table(conn):
 # 世界观库读缓存（mtime 失效）：编辑/补充被批准后 mtime 变化自动清空
 _WV_CACHE = {"mtime": None, "data": {}}
 _WV_CACHE_LOCK = threading.Lock()
+# 画廊列表的键里带用户可控的搜索词与页码，没有上限时谁都能用一串不同查询把进程内存堆满。
+_WV_CACHE_LIMIT = 512
 
 def _wv_version():
     try:
@@ -325,7 +327,12 @@ def _wv_get(key):
 
 def _wv_set(key, val):
     with _WV_CACHE_LOCK:
-        _WV_CACHE["data"][key] = val
+        data = _WV_CACHE["data"]
+        if key not in data and len(data) >= _WV_CACHE_LIMIT:
+            # 先丢最早写入的列表条目（重新查库即可）；没有列表条目时才丢最早的任何一条。
+            stale = next((k for k in data if isinstance(k, tuple) and k and k[0] == "list"), None)
+            data.pop(stale if stale is not None else next(iter(data)), None)
+        data[key] = val
 
 def _is_remote_image(raw):
     """是否为 http(s) 外链图片"""
