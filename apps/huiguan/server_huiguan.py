@@ -894,6 +894,15 @@ def get_local_user_by_name(username):
     return dict(row) if row else None
 
 
+def nickname_taken(conn, nickname):
+    """/api/rename 的唯一性规则：昵称在 local 与 USSO 两个账户表里都不能重复。
+
+    昵称是别人看到的身份（评论、同人图、成员与职位名单都用它），注册和改名必须是同一条规则。
+    """
+    return bool(conn.execute("SELECT 1 FROM local_users WHERE nickname=? LIMIT 1", (nickname,)).fetchone()
+                or conn.execute("SELECT 1 FROM users WHERE nickname=? LIMIT 1", (nickname,)).fetchone())
+
+
 def get_local_user(uid):
     conn = db()
     row = conn.execute("SELECT * FROM local_users WHERE uid=?", (uid,)).fetchone()
@@ -2836,6 +2845,11 @@ class Handler(BaseStaticHandler):
         with DB_LOCK:
             conn = db()
             try:
+                # 查重名与插入在同一把锁里：注册和 /api/rename 用同一条唯一性规则，不给并发留窗口。
+                if nickname and nickname_taken(conn, nickname):
+                    conn.close()
+                    self._json(400, {"error": "该昵称已被使用，请换一个", "code": "nickname_taken", "field": "nickname"})
+                    return
                 cur = conn.execute(
                     "INSERT INTO local_users (username, pass_hash, nickname, role, status, created_at, last_login, last_ip) VALUES (?,?,?,?,?,?,?,?)",
                     (username, pass_hash, nickname, role, "active", now_iso(), "", ip))
