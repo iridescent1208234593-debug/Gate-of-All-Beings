@@ -71,7 +71,7 @@ LEGAL_GATED_POSTS = frozenset((
 import turnstile
 from showcase_document import gallery_document, published_document, gallery_review_document
 from showcase_sanitizer import controlled_showcase, is_showcase_document
-from base_static import BaseStaticHandler, static_allowed as _base_static_allowed, SECURITY_HEADERS
+from base_static import BaseStaticHandler, static_allowed as _base_static_allowed, SECURITY_HEADERS, LOGGED_SECRET
 from storage_paths import (project_root as resolve_project_root, data_root, huiguan_data_dir,
                            managed_asset_dir, source_asset_dir, cache_dir, require_ready)
 
@@ -7327,10 +7327,15 @@ class Handler(BaseStaticHandler):
         self.end_headers()
 
     def log_message(self, fmt, *args):
+        # 一次性凭据会出现在查询串里（hx_sso token、OAuth code/state）。基类按 LOGGED_SECRET 脱敏，
+        # 这里覆盖了基类，就必须自己过一遍，否则整行请求串会把 token 原样写进 stdout / journald。
         if self.path.partition("?")[0] == "/cb" or self.path.startswith(lab_account_broker.PREFIX):
             print(f"[huiguan-8089] {self.command} {self.path.partition('?')[0]}", flush=True)
             return
-        print(f"[huiguan-8089] {args[0]}", flush=True)
+        line = args[0] if args else ""
+        if isinstance(line, str):
+            line = LOGGED_SECRET.sub(r"\1[redacted]", line)
+        print(f"[huiguan-8089] {line}", flush=True)
 
 
 if __name__ == "__main__":
