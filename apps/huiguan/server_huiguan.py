@@ -71,7 +71,7 @@ LEGAL_GATED_POSTS = frozenset((
 import turnstile
 from showcase_document import gallery_document, published_document, gallery_review_document
 from showcase_sanitizer import controlled_showcase, is_showcase_document
-from base_static import BaseStaticHandler, static_allowed as _base_static_allowed, SECURITY_HEADERS
+from base_static import BaseStaticHandler, static_allowed as _base_static_allowed, SECURITY_HEADERS, LOGGED_SECRET
 from storage_paths import (project_root as resolve_project_root, data_root, huiguan_data_dir,
                            managed_asset_dir, source_asset_dir, cache_dir, require_ready)
 
@@ -308,6 +308,8 @@ def ensure_sticker_table(conn):
 # 世界观库读缓存（mtime 失效）：编辑/补充被批准后 mtime 变化自动清空
 _WV_CACHE = {"mtime": None, "data": {}}
 _WV_CACHE_LOCK = threading.Lock()
+# 画廊列表的键里带用户可控的搜索词与页码，没有上限时谁都能用一串不同查询把进程内存堆满。
+_WV_CACHE_LIMIT = 512
 
 def _wv_version():
     try:
@@ -325,7 +327,12 @@ def _wv_get(key):
 
 def _wv_set(key, val):
     with _WV_CACHE_LOCK:
-        _WV_CACHE["data"][key] = val
+        data = _WV_CACHE["data"]
+        if key not in data and len(data) >= _WV_CACHE_LIMIT:
+            # 先丢最早写入的列表条目（重新查库即可）；没有列表条目时才丢最早的任何一条。
+            stale = next((k for k in data if isinstance(k, tuple) and k and k[0] == "list"), None)
+            data.pop(stale if stale is not None else next(iter(data)), None)
+        data[key] = val
 
 def _is_remote_image(raw):
     """是否为 http(s) 外链图片"""
@@ -892,6 +899,15 @@ def get_local_user_by_name(username):
     row = conn.execute("SELECT * FROM local_users WHERE username=?", (username,)).fetchone()
     conn.close()
     return dict(row) if row else None
+
+
+def nickname_taken(conn, nickname):
+    """/api/rename 的唯一性规则：昵称在 local 与 USSO 两个账户表里都不能重复。
+
+    昵称是别人看到的身份（评论、同人图、成员与职位名单都用它），注册和改名必须是同一条规则。
+    """
+    return bool(conn.execute("SELECT 1 FROM local_users WHERE nickname=? LIMIT 1", (nickname,)).fetchone()
+                or conn.execute("SELECT 1 FROM users WHERE nickname=? LIMIT 1", (nickname,)).fetchone())
 
 
 def get_local_user(uid):
@@ -2836,6 +2852,11 @@ class Handler(BaseStaticHandler):
         with DB_LOCK:
             conn = db()
             try:
+                # 查重名与插入在同一把锁里：注册和 /api/rename 用同一条唯一性规则，不给并发留窗口。
+                if nickname and nickname_taken(conn, nickname):
+                    conn.close()
+                    self._json(400, {"error": "该昵称已被使用，请换一个", "code": "nickname_taken", "field": "nickname"})
+                    return
                 cur = conn.execute(
                     "INSERT INTO local_users (username, pass_hash, nickname, role, status, created_at, last_login, last_ip) VALUES (?,?,?,?,?,?,?,?)",
                     (username, pass_hash, nickname, role, "active", now_iso(), "", ip))
@@ -7313,10 +7334,15 @@ class Handler(BaseStaticHandler):
         self.end_headers()
 
     def log_message(self, fmt, *args):
+        # 一次性凭据会出现在查询串里（hx_sso token、OAuth code/state）。基类按 LOGGED_SECRET 脱敏，
+        # 这里覆盖了基类，就必须自己过一遍，否则整行请求串会把 token 原样写进 stdout / journald。
         if self.path.partition("?")[0] == "/cb" or self.path.startswith(lab_account_broker.PREFIX):
             print(f"[huiguan-8089] {self.command} {self.path.partition('?')[0]}", flush=True)
             return
-        print(f"[huiguan-8089] {args[0]}", flush=True)
+        line = args[0] if args else ""
+        if isinstance(line, str):
+            line = LOGGED_SECRET.sub(r"\1[redacted]", line)
+        print(f"[huiguan-8089] {line}", flush=True)
 
 
 if __name__ == "__main__":
