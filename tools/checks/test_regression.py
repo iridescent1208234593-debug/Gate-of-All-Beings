@@ -71,6 +71,19 @@ class RegressionResultTests(unittest.TestCase):
         self.assertFalse(json.loads(stdout.getvalue())["passed"])
         self.assertIn("produced no checks", stderr.getvalue())
 
+    def test_aeon_group_runs_the_existing_module_suite(self):
+        commands = []
+
+        def record_check(results, name, command, **kwargs):
+            commands.append(command)
+            results.append({"check": name, "passed": True})
+
+        args = ["regression.py", "--full", "--groups", "aeon"]
+        with patch.object(os, "environ", dict(os.environ)), patch.object(sys, "argv", args), \
+                patch.object(regression, "run_check", side_effect=record_check), redirect_stdout(StringIO()):
+            self.assertEqual(regression.main(), 0)
+        self.assertEqual([command[1:] for command in commands], [["test", "--prefix", "apps/aeon"]])
+
     def test_tools_cannot_hide_a_selected_group_with_missing_options(self):
         for options, message in (([], "require --full"), (["--full"], "requires --modules")):
             with self.subTest(options=options):

@@ -16,6 +16,9 @@
 #   docs             only .md files (audits only)
 #   www              apps/www/** (homepage build, gallery engine tests)
 #   cards            apps/cards/**
+#   aeon             apps/aeon/** (AEON suite and candidate)
+#   slay             apps/slay/** (Cards/Slay real navigation)
+#   juling           apps/juling/** (real navigation and SQLite save)
 #   huiguan          apps/huiguan/**
 #   management       apps/management/**
 #   ecology          apps/ecology/**
@@ -104,6 +107,9 @@ if [ "$diff_known" = true ] && [ "${#changed[@]}" -gt 0 ]; then
       *.md) add_group docs ;;
       apps/www/*) add_group www ;;
       apps/cards/*) add_group cards ;;
+      apps/aeon/*) add_group aeon ;;
+      apps/slay/*) add_group slay ;;
+      apps/juling/*) add_group juling ;;
       apps/huiguan-lab/*) add_group lab ;;
       apps/huiguan/*) add_group huiguan ;;
       apps/management/*) add_group management ;;
@@ -144,12 +150,13 @@ module_lifecycle=false
 lifecycle_modules=""
 cards_navigation=false
 real_navigation=false
+juling_navigation=false
 lab=false
 verify=""
 regression_groups=""
 
 append_module() { case " $npm_modules " in *" $1 "*) ;; *) npm_modules="${npm_modules:+$npm_modules }$1" ;; esac; }
-append_build() { case " $build_modules " in *" $1 "*) ;; *) build_modules="${build_modules:+$build_modules }$1" ;; esac; }
+append_build() { case " $build_modules " in " all "|*" $1 "*) ;; *) build_modules="${build_modules:+$build_modules }$1" ;; esac; }
 append_regression() { case " $regression_groups " in *" $1 "*) ;; *) regression_groups="${regression_groups:+$regression_groups,}$1" ;; esac; }
 
 if [ "$full" = true ]; then
@@ -170,6 +177,7 @@ if [ "$full" = true ]; then
   module_lifecycle=true
   cards_navigation=true
   real_navigation=true
+  juling_navigation=true
   lab=true
   verify="modules,homepage,site"
   regression_groups="all"
@@ -185,6 +193,16 @@ else
     append_module cards
     append_build cards
     append_regression cards
+  fi
+  if has_group aeon; then
+    append_build aeon
+    append_regression aeon
+  fi
+  if has_group juling; then
+    root_npm=true
+    playwright=true
+    juling_navigation=true
+    append_build juling
   fi
   if has_group huiguan; then
     root_npm=true
@@ -229,18 +247,22 @@ else
     root_npm=true
     playwright=true
     shell_tests=true
+    juling_navigation=true
     portal=true
     build_modules="all"
     npm_modules="cards management ecology softie"
     append_regression shell
   fi
   has_group lab && lab=true
-  # The two real-build browser checks each drive several modules through the
-  # built Shell, so their inputs are built even when only one of them changed.
-  if has_group cards; then
+  # The Cards/Slay browser also mounts Management, even for Slay-only changes.
+  if has_group cards || has_group slay; then
+    root_npm=true
+    playwright=true
     cards_navigation=true
+    append_build cards
     append_build slay
     append_build management
+    append_module cards
     append_module management
   fi
   if has_group management || has_group ecology || has_group softie || has_group world-map; then
@@ -294,7 +316,7 @@ fi
 
 skipped=""
 if [ "$full" != true ]; then
-  for group in www cards huiguan lab management ecology softie world-map shell activation-core docs; do
+  for group in www cards aeon slay juling huiguan lab management ecology softie world-map shell activation-core docs; do
     has_group "$group" || skipped="${skipped:+$skipped,}$group"
   done
 fi
@@ -320,6 +342,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     printf -- '- Selected groups: %s\n' "${groups_out:-none}"
     printf -- '- Skipped groups: %s\n' "${skipped:-none}"
     printf -- '- Planned regression groups: %s\n' "${regression_groups:-none}"
+    printf -- '- Real navigation: Cards/Slay=%s, Juling=%s, save/navigation=%s\n' "$cards_navigation" "$juling_navigation" "$real_navigation"
     printf -- '- Reason: %s\n' "$reason"
   } >> "$GITHUB_STEP_SUMMARY" || exit 1
 fi
@@ -347,7 +370,7 @@ PYTHON
 fi
 echo "installs: root_npm=$root_npm pnpm=$pnpm playwright=$playwright pillow=$pillow ffmpeg=$ffmpeg gallery_engine=$gallery_engine"
 echo "builds: modules=[$build_modules] homepage=$build_homepage site=$build_site verify=[$verify]"
-echo "checks: regression_groups=[$regression_groups] portal=$portal shell=$shell_tests huiguan_register=$huiguan_register cards_navigation=$cards_navigation real_navigation=$real_navigation lab=$lab"
+echo "checks: regression_groups=[$regression_groups] portal=$portal shell=$shell_tests huiguan_register=$huiguan_register cards_navigation=$cards_navigation real_navigation=$real_navigation juling_navigation=$juling_navigation lab=$lab"
 
 emit() {
   printf '%s=%s\n' "$1" "$2"
@@ -376,6 +399,7 @@ emit module_lifecycle "$module_lifecycle"
 emit lifecycle_modules "$lifecycle_modules"
 emit cards_navigation "$cards_navigation"
 emit real_navigation "$real_navigation"
+emit juling_navigation "$juling_navigation"
 emit verify "$verify"
 emit regression_groups "$regression_groups"
 emit lab "$lab"

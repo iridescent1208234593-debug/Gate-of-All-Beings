@@ -17,7 +17,7 @@ from storage_paths import initialize_storage
 
 CHECK_GROUPS = (
     "all", "platform", "tools", "cards", "huiguan", "management", "ecology",
-    "softie", "world-map", "activation-core", "www", "shell",
+    "softie", "world-map", "activation-core", "www", "shell", "aeon",
 )
 
 
@@ -159,6 +159,8 @@ def main():
         # route/credential suites from the app directory, where its tsconfig path aliases resolve.
         if wants("activation-core"):
             run("activation-core", [npm, "test", "--prefix", "apps/activation-core"])
+        if wants("aeon"):
+            run("AEON regression and headless validation", [npm, "test", "--prefix", "apps/aeon"])
         if args.full:
             commands = []
             if wants("cards"):

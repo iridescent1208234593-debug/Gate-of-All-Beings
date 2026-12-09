@@ -21,7 +21,7 @@ KEYS = {
     "full", "groups", "root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "gallery_engine",
     "npm_modules", "build_modules", "build_homepage", "build_site", "portal", "shell_tests",
     "huiguan_register", "domain_scan", "module_lifecycle", "lifecycle_modules",
-    "cards_navigation", "real_navigation", "verify", "regression_groups", "lab", "reason",
+    "cards_navigation", "real_navigation", "juling_navigation", "verify", "regression_groups", "lab", "reason",
 }
 
 
@@ -54,7 +54,7 @@ class ChangeScopeTests(unittest.TestCase):
         self.assertEqual(values["regression_groups"], "")
         self.assertEqual(values["build_modules"], "")
         self.assertEqual(values["verify"], "")
-        for flag in ("root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "portal", "shell_tests", "lab"):
+        for flag in ("root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "portal", "shell_tests", "juling_navigation", "lab"):
             self.assertEqual(values[flag], "false", flag)
         self.assertIn("selected groups: docs", output)
 
@@ -91,6 +91,54 @@ class ChangeScopeTests(unittest.TestCase):
         self.assertEqual(values["pillow"], "false")
         self.assertEqual(values["portal"], "false")
 
+    def test_new_modules_keep_their_build_and_test_requirements(self):
+        for module, change, builds, deps, checks, browser in (
+            ("aeon", "src/sim/sim.js", "aeon", "", "tools,aeon", ""),
+            ("slay", "public/index.html", "cards slay management", "cards management", "tools", "cards_navigation"),
+            ("juling", "server.js", "juling", "", "tools", "juling_navigation"),
+        ):
+            with self.subTest(module=module):
+                values, output = self.scope(f"apps/{module}/{change}")
+                self.assert_groups(values, module)
+                self.assertEqual(values["full"], "false")
+                self.assertEqual(values["build_modules"], builds)
+                self.assertEqual(values["npm_modules"], deps)
+                self.assertEqual(values["regression_groups"], checks)
+                self.assertEqual(values["verify"], "modules")
+                self.assertEqual(values["domain_scan"], "true")
+                self.assertEqual(values["playwright"], str(bool(browser)).lower())
+                self.assertEqual(values["root_npm"], str(bool(browser)).lower())
+                for flag in ("cards_navigation", "juling_navigation", "real_navigation", "shell_tests",
+                             "module_lifecycle", "portal", "lab"):
+                    self.assertEqual(values[flag], str(flag == browser).lower(), flag)
+                skipped = next(line for line in output.splitlines() if line.startswith("skipped groups:"))
+                self.assertNotIn(module, skipped)
+
+    def test_new_module_groups_deduplicate_dependencies_with_cards(self):
+        values, _ = self.scope("apps/aeon/src/sim/sim.js", "apps/slay/public/index.html",
+                               "apps/juling/server.js", "apps/cards/src/game.ts")
+        self.assert_groups(values, "aeon", "slay", "juling", "cards")
+        for key, expected in (
+            ("build_modules", {"cards", "aeon", "slay", "juling", "management", "softie"}),
+            ("npm_modules", {"cards", "management", "softie"}),
+        ):
+            words = values[key].split()
+            self.assertEqual(set(words), expected)
+            self.assertEqual(len(words), len(expected))
+        self.assertEqual(values["regression_groups"], "tools,cards,aeon")
+        self.assertEqual(values["juling_navigation"], "true")
+        self.assertEqual(values["cards_navigation"], "true")
+        self.assertEqual(values["lifecycle_modules"], "cards")
+
+    def test_shell_scope_preserves_full_module_build_with_new_groups(self):
+        values, _ = self.scope("apps/shell/index.html", "apps/aeon/src/sim/sim.js",
+                               "apps/slay/public/index.html", "apps/juling/server.js")
+        self.assert_groups(values, "shell", "aeon", "slay", "juling")
+        self.assertEqual(values["full"], "false")
+        self.assertEqual(values["build_modules"], "all")
+        for flag in ("portal", "juling_navigation", "cards_navigation", "module_lifecycle"):
+            self.assertEqual(values[flag], "true", flag)
+
     def test_hall_change_installs_pillow_and_the_register_browser(self):
         values, _ = self.scope("apps/huiguan/server/app.py")
         self.assert_groups(values, "huiguan")
@@ -108,7 +156,7 @@ class ChangeScopeTests(unittest.TestCase):
         self.assertEqual(values["regression_groups"], "all")
         self.assertEqual(values["build_modules"], "all")
         self.assertEqual(values["verify"], "modules,homepage,site")
-        for flag in ("root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "portal", "lab"):
+        for flag in ("root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "portal", "juling_navigation", "lab"):
             self.assertEqual(values[flag], "true", flag)
         self.assertIn("unknown path", output)
 
