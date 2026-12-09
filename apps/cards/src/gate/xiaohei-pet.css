@@ -1,0 +1,38 @@
+.xiaohei-pet {
+  position: fixed;
+  z-index: 12;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  color: #3a4a3e;
+  font: 12px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+.xiaohei-pet :is(a, button) { pointer-events: auto; }
+.xiaohei-pet :is(a, button):focus-visible { outline: 2px solid #446748; outline-offset: 2px; }
+.xiaohei-pet__play, .xiaohei-pet__still {
+  display: block;
+  width: clamp(94px, 12vw, 128px);
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d4cfbe;
+  border-radius: 13px;
+  background: #fff;
+}
+.xiaohei-pet__play { cursor: pointer; aspect-ratio: 1; }
+.xiaohei-pet__play img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.xiaohei-pet__controls, .xiaohei-pet__credit { display: flex; align-items: center; gap: 6px; }
+.xiaohei-pet__controls button, .xiaohei-pet__toggle, .xiaohei-pet__credit {
+  background: #fbf8f2;
+  border: 1px solid #d4cfbe;
+  border-radius: 7px;
+  padding: 3px 6px;
+}
+.xiaohei-pet__controls button, .xiaohei-pet__toggle { min-height: 32px; cursor: pointer; color: inherit; }
+.xiaohei-pet__credit a { color: #3a4a3e; text-underline-offset: 2px; }
+@media (pointer: coarse) {
+  .xiaohei-pet__controls button, .xiaohei-pet__toggle { min-height: 44px; padding-inline: 9px; }
+}
