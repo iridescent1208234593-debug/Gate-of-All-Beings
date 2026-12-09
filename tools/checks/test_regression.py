@@ -1,11 +1,13 @@
 """Focused tests for the regression runner's machine-readable results."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 from io import StringIO
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 
@@ -51,6 +53,62 @@ class RegressionResultTests(unittest.TestCase):
         self.assertIn("cwd:", output.getvalue())
         self.assertEqual(results[0]["command_text"], "fixture-check --bad-input")
         self.assertEqual(results[0]["cwd"], str(regression.ROOT.resolve()))
+
+
+    def test_unknown_group_is_rejected_before_a_suite_starts(self):
+        stderr = StringIO()
+        with patch.object(sys, "argv", ["regression.py", "--full", "--groups", "not-a-group"]), redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as raised:
+                regression.main()
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("unknown check groups: not-a-group", stderr.getvalue())
+
+    def test_selected_group_that_runs_no_checks_cannot_pass(self):
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(os, "environ", dict(os.environ)), patch.object(sys, "argv", ["regression.py", "--groups", "tools"]), \
+                patch.object(regression, "run_check"), redirect_stdout(stdout), redirect_stderr(stderr):
+            self.assertEqual(regression.main(), 1)
+        self.assertFalse(json.loads(stdout.getvalue())["passed"])
+        self.assertIn("produced no checks", stderr.getvalue())
+
+    def test_tools_cannot_hide_a_selected_group_with_missing_options(self):
+        for options, message in (([], "require --full"), (["--full"], "requires --modules")):
+            with self.subTest(options=options):
+                args = ["regression.py", "--groups", "tools,shell", *options]
+                stderr = StringIO()
+                with patch.object(sys, "argv", args), redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as raised:
+                        regression.main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn(message, stderr.getvalue())
+
+    def test_report_keeps_scope_and_rejects_a_different_checkout_or_groups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scope_file = Path(tmp) / "scope.json"
+            head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            scope = {"head_sha": head, "base_sha": None, "regression_groups": ["tools"]}
+            args = ["regression.py", "--groups", "tools", "--scope-report", str(scope_file)]
+
+            def pass_check(results, name, command, **kwargs):
+                results.append({"check": name, "passed": True})
+
+            scope_file.write_text(json.dumps(scope), encoding="utf-8")
+            stdout = StringIO()
+            with patch.object(os, "environ", dict(os.environ)), patch.object(sys, "argv", args), \
+                    patch.object(regression, "run_check", side_effect=pass_check), redirect_stdout(stdout):
+                self.assertEqual(regression.main(), 0)
+            report = json.loads(stdout.getvalue())
+            self.assertEqual(report["change_scope"], scope)
+            self.assertEqual(report["groups"], "tools")
+            self.assertTrue(report["passed"])
+
+            for override in ({"head_sha": "bad"}, {"regression_groups": ["shell"]}):
+                with self.subTest(override=override):
+                    scope_file.write_text(json.dumps({**scope, **override}), encoding="utf-8")
+                    with patch.object(sys, "argv", args), redirect_stderr(StringIO()):
+                        with self.assertRaises(SystemExit) as raised:
+                            regression.main()
+                    self.assertEqual(raised.exception.code, 2)
 
 
 if __name__ == "__main__":

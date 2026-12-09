@@ -5,8 +5,9 @@
 # required check "Expected" and blocks the merge); only the steps inside the job are
 # selected here.
 #
-# CI-only: needs the event's base commit (full SHA) in $BASE_SHA and a checkout to
-# diff against. For local tests, set CHANGE_SCOPE_FILES to a newline-separated path
+# PR CI compares the checked-out merge commit to its first parent. Push CI
+# passes the prior commit (full SHA) in $BASE_SHA. For local tests, set
+# CHANGE_SCOPE_FILES to a newline-separated path
 # list to skip the diff. Fails open: an unknown path, an unavailable base, an empty
 # diff, or any change to shared/build infrastructure (packages/, services/, tools/,
 # root config, workflows) selects everything.
@@ -28,27 +29,75 @@
 # therefore not treated as documentation.
 set -uo pipefail
 
-base="${BASE_SHA:-}"
-changed=""
-known=false
+report=""
+if [ "$#" -ne 0 ]; then
+  if [ "$#" -ne 2 ] || [ "$1" != "--report" ]; then
+    echo "Usage: $0 [--report <path>]" >&2
+    exit 2
+  fi
+  report="$2"
+fi
+
+head="$(git rev-parse --verify HEAD 2>/dev/null)" || head=""
+base=""
+base_source="none"
+changed=()
+diff_known=false
+reason="base unavailable selects everything (fail open)"
 if [ -n "${CHANGE_SCOPE_FILES+set}" ]; then
-  changed="${CHANGE_SCOPE_FILES-}"
-  known=true
-elif [ -n "$base" ] && git fetch --no-tags --quiet --depth=1 origin "$base" 2>/dev/null; then
-  if diffed=$(git diff --name-only "$base" HEAD 2>/dev/null); then
-    known=true
-    changed="$diffed"
+  base_source="fixture"
+  [ -z "$CHANGE_SCOPE_FILES" ] || mapfile -t changed <<< "$CHANGE_SCOPE_FILES"
+  diff_known=true
+else
+  case "${GITHUB_EVENT_NAME:-}" in
+    pull_request)
+      # A full run on the wrong commit cannot validate the PR merge result.
+      if [ -z "$head" ] || [ "$head" != "${GITHUB_SHA:-}" ] ||
+        [[ ! "${GITHUB_REF:-}" =~ ^refs/pull/[0-9]+/merge$ ]]; then
+        echo "PR regression requires the merge commit for this workflow run" >&2
+        exit 1
+      fi
+      # Read the commit header so the parent IDs remain visible in a shallow checkout.
+      parents="$(git cat-file commit "$head" | awk '/^$/ {body=1} !body && /^parent / {print $2}')" || exit 1
+      mapfile -t merge_parents <<< "$parents"
+      if [ "${#merge_parents[@]}" -ne 2 ]; then
+        echo "PR regression requires a two-parent merge commit" >&2
+        exit 1
+      fi
+      base="${merge_parents[0]}"
+      base_source="merge_first_parent"
+      ;;
+    workflow_dispatch)
+      reason="manual dispatch selects everything"
+      ;;
+    *)
+      base="${BASE_SHA:-}"
+      base_source="push_before"
+      ;;
+  esac
+  if [[ "$base" =~ ^[[:xdigit:]]{40}$ && ! "$base" =~ ^0+$ ]] &&
+    { git cat-file -e "$base^{commit}" 2>/dev/null ||
+      git fetch --no-tags --quiet --depth=1 origin "$base" 2>/dev/null; }; then
+    diff_file="$(mktemp)" || exit 1
+    trap 'rm -f -- "$diff_file"' EXIT
+    # Check both sides of a rename and preserve unusual file names.
+    if git diff --name-only --no-renames -z "$base" "$head" -- > "$diff_file"; then
+      mapfile -d '' -t changed < "$diff_file"
+      diff_known=true
+    else
+      reason="diff unavailable selects everything (fail open)"
+    fi
   fi
 fi
 
 full=false
 groups=" "
-reason="all changed paths map to a known scope"
 add_group() { case "$groups" in *" $1 "*) ;; *) groups="$groups$1 " ;; esac; }
 has_group() { case "$groups" in *" $1 "*) return 0 ;; esac; return 1; }
 
-if [ "$known" = true ] && [ -n "$changed" ]; then
-  while IFS= read -r path; do
+if [ "$diff_known" = true ] && [ "${#changed[@]}" -gt 0 ]; then
+  reason="all changed paths map to a known scope"
+  for path in "${changed[@]}"; do
     [ -z "$path" ] && continue
     case "$path" in
       apps/activation-core/README.md) add_group activation-core ;;
@@ -65,17 +114,16 @@ if [ "$known" = true ] && [ -n "$changed" ]; then
       apps/activation-core/*) add_group activation-core ;;
       *)
         full=true
-        reason="unknown path selects everything (fail open): $path"
+        printf -v reason 'unknown path selects everything (fail open): %q' "$path"
         break
         ;;
     esac
-  done <<< "$changed"
-elif [ "$known" = true ]; then
+  done
+elif [ "$diff_known" = true ]; then
   full=true
   reason="empty diff selects everything (fail open)"
 else
   full=true
-  reason="base unavailable selects everything (fail open)"
 fi
 
 root_npm=false
@@ -244,19 +292,59 @@ if [ "$full" != true ]; then
   groups_out="$(echo $groups)"
 fi
 
-echo "changed files: ${changed:-<none>}"
-if [ "$full" = true ]; then
-  echo "selected groups: all"
-  echo "skipped groups: none"
-else
-  echo "selected groups: ${groups_out:-none}"
-  skipped=""
-  for group in www cards huiguan huiguan-lab management ecology softie world-map shell activation-core docs; do
+skipped=""
+if [ "$full" != true ]; then
+  for group in www cards huiguan lab management ecology softie world-map shell activation-core docs; do
     has_group "$group" || skipped="${skipped:+$skipped,}$group"
   done
-  echo "skipped groups: ${skipped:-none}"
 fi
+count=""
+[ "$diff_known" = false ] || count="${#changed[@]}"
+
+echo "checkout SHA: ${head:-unavailable}"
+echo "base SHA: ${base:-unavailable} ($base_source)"
+echo "changed files: ${count:-unavailable}"
+for path in "${changed[@]}"; do
+  printf '  %q\n' "$path"
+done
+echo "selected groups: ${groups_out:-none}"
+echo "skipped groups: ${skipped:-none}"
 echo "reason: $reason"
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    printf '### Change scope\n\n'
+    printf -- '- Checkout: %s\n' "${head:-unavailable}"
+    printf -- '- Base: %s (%s)\n' "${base:-unavailable}" "$base_source"
+    printf -- '- Changed files: %s\n' "${count:-unavailable}"
+    printf -- '- Selected groups: %s\n' "${groups_out:-none}"
+    printf -- '- Skipped groups: %s\n' "${skipped:-none}"
+    printf -- '- Planned regression groups: %s\n' "${regression_groups:-none}"
+    printf -- '- Reason: %s\n' "$reason"
+  } >> "$GITHUB_STEP_SUMMARY" || exit 1
+fi
+if [ -n "$report" ]; then
+  python - "$report" "$head" "$base" "$base_source" "$count" "$groups_out" "$skipped" "$regression_groups" "$reason" <<'PYTHON' || exit 1
+import json
+from pathlib import Path
+import sys
+
+path, head, base, source, count, selected, skipped, regression, reason = sys.argv[1:]
+scope = {
+    "head_sha": head or None,
+    "base_sha": base or None,
+    "base_source": source,
+    "changed_file_count": int(count) if count else None,
+    "selected_groups": selected.split(),
+    "skipped_groups": skipped.split(",") if skipped else [],
+    "regression_groups": regression.split(",") if regression else [],
+    "reason": reason,
+}
+report = Path(path)
+report.parent.mkdir(parents=True, exist_ok=True)
+report.write_text(json.dumps(scope, indent=2) + "\n", encoding="utf-8")
+PYTHON
+fi
 echo "installs: root_npm=$root_npm pnpm=$pnpm playwright=$playwright pillow=$pillow ffmpeg=$ffmpeg gallery_engine=$gallery_engine"
 echo "builds: modules=[$build_modules] homepage=$build_homepage site=$build_site verify=[$verify]"
 echo "checks: regression_groups=[$regression_groups] portal=$portal shell=$shell_tests huiguan_register=$huiguan_register cards_navigation=$cards_navigation real_navigation=$real_navigation lab=$lab"
