@@ -122,3 +122,10 @@ html[data-qxp-tools-icons=solid] #qxp .qxp-icon[data-icon=tools]{--qxp-glyph:url
 #qxp-show{pointer-events:auto;background:var(--qxp-glass);backdrop-filter:blur(11px);border:1px solid var(--qxp-frame-color,var(--qxp-outline));color:var(--qc-text)}
 #qxp-dock[data-collapsed] #stage{visibility:hidden}
 #qxp-dock[data-collapsed] #qxp-toolbar,#qxp-dock[data-collapsed] #qxp-touch-tools{display:none!important}
+/* Native vertical range: opens beside its icon and does not shift during a drag. */
+#qxp-scale-panel{position:fixed;z-index:2;display:grid;place-items:center;width:42px;height:min(148px,50dvh);padding:8px 0;box-sizing:border-box;pointer-events:auto;background:var(--qxp-glass);border:1px solid var(--qxp-outline);backdrop-filter:blur(11px)}
+#qxp-scale{writing-mode:vertical-lr;direction:rtl;accent-color:#617662;width:24px;height:100%;margin:0;touch-action:none;cursor:ns-resize}
+#qxp-dock[data-scale-open] #qxp-toolbar{opacity:1;transform:none}
+#qxp-dock[data-scale-open] #qxp-toolbar button{pointer-events:auto}
+
+#qxp-cursor-preferences .qxp-cursor-chip img{width:var(--qxp-preview-cursor-size,48px);height:var(--qxp-preview-cursor-size,48px)}
