@@ -1,6 +1,6 @@
-# 小黑网页桌宠素材署名
+# 桌宠与外观来源
 
-- 桌宠模型与演示：奕潞（盒装现烤奕潞），[作者主页](https://xhslink.com/o/2UamnJ5amFu)。
-- [作者的桌宠食用指南 / 原视频](https://xhslink.com/o/8jb2HpZ9Ddd)。
-- 使用依据：项目负责人提供「同人网站授权文件.zip」及作者的署名使用许可。本仓只使用授权包中的待机、惊醒 GIF 演示，转为网页所用 WebP；静图来自待机首帧。不提交原包、可编辑模型、纹理、动作源文件，亦不将美术重新授权为仓库的代码许可证。
-- 站点版不加载 Cubism Core，不是实时 Live2D；待机和惊醒来自作者提供的动画演示。原包中 model3 已引用 idle.motion3.json，原件不改。
+- 桌宠作者：奕潞。[作者主页](https://xhslink.com/o/2UamnJ5amFu) · [原演示](https://xhslink.com/o/8jb2HpZ9Ddd)。按原包署名使用，不作为开放模型再配布。
+- 「料理鼠王·无限」输入外观作者：kaoru，原包《哎呀厨房进耗子了！》。
+- 「小猫喵喵咪咪」指针：[原配布](https://www.bilibili.com/video/BV1Nw82zYEwh/)；另一套指针来自本机「料理鼠王 无限 指针」配布。不随公共前端分发原包。
+- 文件状态与授权预览部署说明：见仓库 tools/ops/xiaohei-model/WEB-PET.md 与 ASSET-AUDIT.md。
