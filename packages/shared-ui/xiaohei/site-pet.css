@@ -13,7 +13,7 @@ html.qxp-integrated .xiaohei-pet,#qxp [hidden]{display:none!important}
 #qxp-toolbar{display:flex;gap:4px;justify-content:flex-end}
 #qxp .qc-btn{font-family:inherit}
 #qxp .qc-btn--ghost{background:var(--qc-panel);color:var(--qc-text)}
-#qxp .qxp-icon{width:var(--qc-tap);min-width:var(--qc-tap);padding:0}
+#qxp .qxp-icon{width:40px;min-width:40px;height:40px;padding:0}
 #qxp .qxp-icon svg{width:19px;height:19px}
 #qxp-drag,#qxp-resize{touch-action:none}
 #qxp-credit{font-size:var(--qc-fs-xs);background:var(--qc-panel);border-radius:var(--qc-r-sm);padding:1px 5px;color:var(--qc-text);text-decoration:underline}
@@ -62,8 +62,8 @@ html[data-qxp-cursor-theme=system] #qxp-drag{cursor:grab}html[data-qxp-cursor-th
 }
 #qxp .qxp-icon{border-radius:var(--qc-r-md,10px);transition:background-color .16s,border-color .16s}
 #qxp .qxp-icon:is(:hover,:focus-visible),#qxp-menu button:is(:hover,:focus-visible){border-color:#a28040;background:rgba(251,248,242,.94)}
-#qxp-credit{opacity:.83;text-decoration:none}
-#qxp-credit:is(:hover,:focus-visible){opacity:1;text-decoration:underline}
+#qxp #qxp-credit{margin-top:2px;padding:1px 5px;font-size:10px;line-height:1.25;opacity:.82;background:rgba(251,248,242,.60);box-shadow:none;text-decoration:none}
+#qxp #qxp-credit:is(:hover,:focus-visible){opacity:1;background:rgba(251,248,242,.86);text-decoration:underline}
 #qxp-toolbar{opacity:0;transform:translateY(3px);transition:opacity .16s,transform .16s}
 #qxp-toolbar button{pointer-events:none}
 #qxp-dock:is([data-near],[data-adjusting],[data-touch-tools],:has(:focus-visible),:has(#qxp-menu:not([hidden]))) #qxp-toolbar{opacity:1;transform:none}
@@ -129,3 +129,27 @@ html[data-qxp-tools-icons=solid] #qxp .qxp-icon[data-icon=tools]{--qxp-glyph:url
 #qxp-dock[data-scale-open] #qxp-toolbar button{pointer-events:auto}
 
 #qxp-cursor-preferences .qxp-cursor-chip img{width:var(--qxp-preview-cursor-size,48px);height:var(--qxp-preview-cursor-size,48px)}
+
+#qxp #qxp-dock[data-mouse-tools] #qxp-touch-tools{display:none}
+#qxp #stage[data-render=fallback] #demo-image{--gif-edge:90.3%;--gif-top:4.3%}
+
+/* Keep the image slices and the actual editable inset separate on multiline fields. */
+html.qxp-integrated[data-qxp-search-theme]:not([data-qxp-search-theme=site]) textarea:not(form:has(input[type=password]) *){
+ box-sizing:border-box;min-height:138px;line-height:1.55;resize:vertical;
+ color:#382c26;caret-color:#382c26;
+ border-width:12px 65px 12px 11px;padding:40px 10px 9px;
+}
+html.qxp-integrated:not([data-qxp-search-theme=site]) textarea::placeholder{color:#69534a;opacity:1}
+html.qxp-integrated[data-qxp-search-theme=kitchen][data-qxp-search-theme] textarea:not(form:has(input[type=password]) *){
+ border-width:24px 98px 18px 42px;padding:12px 10px 9px;
+}
+@media(max-width:540px){
+ html.qxp-integrated[data-qxp-search-theme]:not([data-qxp-search-theme=site]) textarea:not(form:has(input[type=password]) *){
+  border-right-width:50px;border-image-width:12px 50px 12px 11px;
+ }
+ html.qxp-integrated[data-qxp-search-theme=kitchen][data-qxp-search-theme] textarea:not(form:has(input[type=password]) *){
+  border-width:24px 58px 18px 25px;border-image-width:24px 58px 18px 25px;
+ }
+}
+
+#qxp #qxp-dock[data-touch-tools] #qxp-touch-tools{display:none}

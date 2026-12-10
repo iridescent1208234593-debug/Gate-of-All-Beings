@@ -3,8 +3,7 @@
  const root=document.createElement('aside');
  root.id='qxp';root.setAttribute('aria-label','小黑桌宠');
  const button=(id,label,kind,extra='')=>'<button type="button" id="'+id+'" title="'+label+'" aria-label="'+label+'" class="qc-btn qc-btn--ghost qxp-icon" data-icon="'+kind+'" '+extra+'></button>';
- root.innerHTML='<div id="qxp-dock"><div id="stage" aria-label="小黑"><img id="demo-image" hidden alt=""><button id="qxp-hit" type="button" aria-label="和小黑打招呼"></button></div> <div id="qxp-controls">'+button('qxp-touch-tools','小黑工具','tools','aria-expanded="false" aria-controls="qxp-toolbar"')+'<div id="qxp-menu" class="qc-card" hidden><button class="qc-btn qc-btn--ghost" data-once="2" disabled>惊醒</button><button class="qc-btn qc-btn--ghost" data-once="3" disabled>起跳</button><button class="qc-btn qc-btn--ghost" data-once="1" disabled>嘿咻</button><button class="qc-btn qc-btn--ghost" data-once="4" disabled>铁片</button><button type="button" class="qc-btn qc-btn--ghost" id="qxp-pause" disabled>暂停待机</button><button type="button" class="qc-btn qc-btn--ghost" id="qxp-collapse">收起小黑</button></div><div id="qxp-toolbar">'+
-  button('retry','重试实时','retry','hidden')+button('fallback-play','播放备用动画','motions','hidden')+
+ root.innerHTML='<div id="qxp-dock"><div id="stage" aria-label="小黑"><img id="demo-image" hidden alt=""><button id="qxp-hit" type="button" aria-label="和小黑打招呼"></button></div> <div id="qxp-controls">'+button('qxp-touch-tools','小黑工具','tools','aria-expanded="false" aria-controls="qxp-toolbar"')+'<div id="qxp-menu" class="qc-card" hidden><button class="qc-btn qc-btn--ghost" data-once="2" disabled>惊醒</button><button class="qc-btn qc-btn--ghost" data-once="3" disabled>起跳</button><button class="qc-btn qc-btn--ghost" data-once="1" disabled>嘿咻</button><button class="qc-btn qc-btn--ghost" data-once="4" disabled>铁片</button><button type="button" class="qc-btn qc-btn--ghost" id="qxp-pause" disabled>暂停待机</button><button type="button" class="qc-btn qc-btn--ghost" id="qxp-collapse">收起小黑</button><button id="retry" type="button" class="qc-btn qc-btn--ghost" hidden>重试实时</button><button id="fallback-play" type="button" class="qc-btn qc-btn--ghost" hidden>播放备用待机</button></div><div id="qxp-toolbar">'+
   button('qxp-motions','动作','motions','aria-expanded="false" aria-controls="qxp-menu"')+
   button('qxp-drag','移动小黑','move')+button('qxp-resize','缩放小黑','resize','aria-expanded="false" aria-controls="qxp-scale-panel"')+
   '</div><div id="qxp-scale-panel" class="qc-card" hidden><input id="qxp-scale" type="range" aria-label="小黑大小" aria-orientation="vertical"></div><button type="button" id="qxp-show" class="qc-btn qc-btn--ghost" hidden>叫出小黑</button><a id="qxp-credit" href="https://xhslink.com/o/2UamnJ5amFu" target="_blank" rel="noopener noreferrer">桌宠作者：奕潞</a></div></div>';
@@ -13,7 +12,7 @@
  const dock=root.querySelector('#qxp-dock'),motions=root.querySelector('#qxp-motions'),menu=root.querySelector('#qxp-menu'),handle=root.querySelector('#qxp-drag'),resizer=root.querySelector('#qxp-resize');
 
  const touchMenu=root.querySelector('#qxp-touch-tools'),toolbar=root.querySelector('#qxp-toolbar'),hit=root.querySelector('#qxp-hit');
- const coarse=matchMedia('(pointer:coarse)'),scalePanel=root.querySelector('#qxp-scale-panel'),scaleInput=root.querySelector('#qxp-scale');
+ const scalePanel=root.querySelector('#qxp-scale-panel'),scaleInput=root.querySelector('#qxp-scale');
  function setTouch(open){
   dock.toggleAttribute('data-touch-tools',open);
   touchMenu.setAttribute('aria-expanded',String(open));
@@ -26,16 +25,17 @@
  const near=(r,x,y,pad)=>r.width>0&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;
  let lastPointer=null, hoverFrame=0;
  function syncHover(){
-  if(!lastPointer||coarse.matches){dock.removeAttribute('data-near');return}
+  if(!lastPointer){dock.removeAttribute('data-near');return}
   const {x,y}=lastPointer;
   const stage=hit.parentElement.getBoundingClientRect();
   const body=hit.getBoundingClientRect();
   const pet=body.width ? body : {left:stage.left+stage.width*.26,right:stage.left+stage.width*.74,top:stage.top+stage.height*.30,bottom:stage.top+stage.height*.77,width:stage.width*.48};
-  const nearTools=dock.hasAttribute('data-near') && near(toolbar.getBoundingClientRect(),x,y,11);
-  dock.toggleAttribute('data-near',near(pet,x,y,16)||nearTools);
+  const nearTools=dock.hasAttribute('data-near') && near(toolbar.getBoundingClientRect(),x,y,25);
+  dock.toggleAttribute('data-near',near(pet,x,y,36)||near(stage,x,y,9)||nearTools);
  }
  document.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse'||coarse.matches)return;
+  if(e.pointerType!=='mouse')return;
+  dock.setAttribute('data-mouse-tools','');
   lastPointer={x:e.clientX,y:e.clientY};
   if(!hoverFrame)hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;syncHover()});
  },{passive:true});
@@ -43,6 +43,7 @@
  document.documentElement.addEventListener('pointerleave',clearHover);
  window.addEventListener('blur',clearHover);
  document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){dock.removeAttribute('data-mouse-tools');clearHover()}
   if(root.contains(e.target))return;
   if(!menu.hidden)choose(false);
   if(!scalePanel.hidden)showScale(false);
@@ -118,6 +119,7 @@
   if(e.key!=='Escape')return;
   if(!scalePanel.hidden){showScale(false);resizer.focus({preventScroll:true})}
   else if(!menu.hidden){choose(false);motions.focus({preventScroll:true})}
+  else if(dock.hasAttribute('data-touch-tools')){setTouch(false);touchMenu.focus({preventScroll:true})}
  });
  const show=root.querySelector('#qxp-show'),collapse=root.querySelector('#qxp-collapse');
  collapse.addEventListener('click',()=>{

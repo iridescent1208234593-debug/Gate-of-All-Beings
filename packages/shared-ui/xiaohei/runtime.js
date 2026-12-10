@@ -4,6 +4,31 @@
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  let app, mode='live', visible=true, runtimeFailed=false, returnTimer=0;
  stage.setAttribute('data-lifecycle-marker','enabled');
+ const clipData=new Map();
+ const durations={1:3640,2:2150,3:2160,4:3190};
+ let objectURL='', sequence=0;
+ function posterURL(url){
+  if(objectURL){URL.revokeObjectURL(objectURL);objectURL=''}
+  if(url.startsWith('blob:'))objectURL=url;
+  if(url)poster.src=url;else poster.removeAttribute('src');
+ }
+ function clip(index){
+  if(!clipData.has(index))clipData.set(index,fetch('/__xiaohei/clear-'+index+'.webp',{credentials:'same-origin'})
+   .then(async r=>{
+    if(!r.ok)throw Error('Animation unavailable');
+    const bytes=await r.arrayBuffer();
+    const h=new Uint8Array(bytes,0,Math.min(12,bytes.byteLength));
+    if(h.length!==12||String.fromCharCode(...h.slice(0,4))!=='RIFF'||String.fromCharCode(...h.slice(8,12))!=='WEBP')throw Error('Invalid animation');
+    return new Blob([bytes],{type:'image/webp'});
+   })
+   .catch(e=>{clipData.delete(index);throw e}));
+  return clipData.get(index);
+ }
+ function prime(){
+  for(let n=1;n<=4;n++)clip(n).catch(()=>{});
+ }
+ root.querySelector('#qxp-motions').addEventListener('click',prime,{once:true});
+
  function fallback(reason){
   if(runtimeFailed)return;
   runtimeFailed=true;
@@ -11,7 +36,24 @@
   if(app?.view)app.view.hidden=true;
   stage.dataset.render='fallback';
 
-  for(const button of root.querySelectorAll('[data-action],[data-once]'))button.disabled=true;
+  for(const button of root.querySelectorAll('[data-once]')){
+   button.disabled=false;
+   button.onclick=async()=>{
+    const ticket=++sequence;
+    clearTimeout(returnTimer);
+    try{
+     const data=await clip(Number(button.dataset.once));
+     if(ticket!==sequence)return;
+     posterURL(URL.createObjectURL(data));await poster.decode();
+     if(ticket!==sequence)return;
+     poster.hidden=false;
+     returnTimer=setTimeout(()=>{if(ticket===sequence){
+      poster.hidden=reduce.matches;
+      posterURL(reduce.matches?'':'/__xiaohei/clear-0.webp');
+     }},durations[Number(button.dataset.once)]+85);
+    }catch{if(ticket===sequence){poster.hidden=reduce.matches;posterURL(reduce.matches?'':'/__xiaohei/clear-0.webp')}}
+   };
+  }
   retry.hidden=false;
   poster.alt='小黑待机动画';
   if(reduce.matches){
@@ -28,8 +70,7 @@
  retry.addEventListener('click',()=>location.reload());
  try{
   if(!globalThis.Live2DCubismCore || !globalThis.PIXI?.live2d) throw Error('Cubism/WebGL 加载组件不可用');
-  const r=await fetch('/__xiaohei/model-config.json');if(!r.ok) throw Error('模型入口加载失败');
-  const cfg=await r.json();
+  const cfg=window.__qxpConfig; if(!cfg)throw Error('模型入口加载失败');
   app=new PIXI.Application({
     width:stage.clientWidth,height:stage.clientHeight,
     autoDensity:true,resolution:Math.min(devicePixelRatio||1,2),backgroundAlpha:0,antialias:true
@@ -108,7 +149,7 @@
    mode=choice;
    for(const el of tabs) el.setAttribute('aria-pressed',String(el.dataset.action===choice));
    if(choice==='live'){
-    poster.hidden=true;poster.removeAttribute('src');app.view.hidden=false;
+    poster.hidden=true;posterURL('');app.view.hidden=false;
     hit.hidden=false;setPlaying(savedPlayback);fit();
     return;
    }
@@ -188,7 +229,6 @@
   });
   hit.addEventListener('pointercancel',()=>{press=null});
   hit.addEventListener('lostpointercapture',()=>{press=null});
-  const durations={1:3640,2:2150,3:2160,4:3190};
   const originalButtons=[...root.querySelectorAll('[data-once]')];
   async function playOriginalOnce(index){
    if(runtimeFailed)return;
@@ -200,10 +240,15 @@
    for(const tab of tabs)tab.setAttribute('aria-pressed','false');
    poster.hidden=true;
    poster.alt='原版 '+examples[index]+'（去底播放版）';
-   poster.src='/__xiaohei/clear-'+index+'.webp?play='+ticket;
+
 
    state.textContent='正在加载原版 '+examples[index]+'…';
-   try{await poster.decode()}catch{
+   try{
+    const data=await clip(index);
+    if(ticket!==request||mode!=='once'||runtimeFailed)return;
+    posterURL(URL.createObjectURL(data));
+    await poster.decode();
+   }catch{
     if(ticket===request){await show('live');state.textContent='原版片段未能加载，已回到实时';}
     return;
    }
