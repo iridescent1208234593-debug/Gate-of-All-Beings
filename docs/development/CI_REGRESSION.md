@@ -16,6 +16,9 @@ workflow 故意不用 `paths` 过滤：`regression` / `merge-gate` 是 required 
 | `docs/**` 等纯 `.md` | `docs` | 只有依赖审计 |
 | `apps/www/**` | `www` | gallery-engine 安装、首页候选构建、gallery engine 测试、首页 manifest 与域名扫描 |
 | `apps/cards/**` | `cards` | Cards 依赖、构建、Python/前端/后端/类型/浏览器测试；真实挂载与 Cards/Slay 导航 |
+| `apps/aeon/**` | `aeon` | AEON 候选构建和域名扫描，运行模块的单测与 6000 tick 无头模拟 |
+| `apps/slay/**` | `slay` | 构建 Cards、Slay、Management，运行三者的真实导航浏览器测试 |
+| `apps/juling/**` | `juling` | 只构建 Juling，运行 Shell 真实导航与隔离 SQLite 存档测试 |
 | `apps/huiguan/**` | `huiguan` | 会馆依赖、Pillow、注册/导航浏览器、Python 与会馆浏览器测试 |
 | `apps/management/**`、`apps/ecology/**`、`apps/softie/**` | 同名组 | 该模块依赖、构建与单测；Cards/Management/Softie 另有真实挂载检查，四个组都跑真实保存/导航 |
 | `apps/world-map/**` | `world-map` | 根依赖安装、世界地图类型检查、构建；真实保存/导航 |
@@ -26,9 +29,9 @@ workflow 故意不用 `paths` 过滤：`regression` / `merge-gate` 是 required 
 
 `apps/activation-core/README.md` 被 `server-credentials.test.mjs` 断言，所以不按文档处理，映射到 `activation-core`。
 
-判断规则是 fail-open：拿不到 base（新分支首次 push、force push、`workflow_dispatch`）、base 取不到、diff 为空、或出现共享/未知路径，都跑全量。要强制全量，用 `workflow_dispatch` 手动触发。
+PR 回归比较实际检出的合并提交和它的第一父提交。主检查与 LAB 都用相同规则和深度 2 的检出，先检查基线对象是否已在本地，再按需拉取。PR 检出与触发 SHA 不一致，或者检出的提交没有两个父提交时，检查失败，防止对错误的快照给出结果。Push 使用事件的 `before`，手动触发跑全量。基线缺失、diff 不可用、diff 为空、共享路径或未知路径均退回全量。跨组重命名会检查原路径和新路径。
 
-模块级改动不会重新构建全部候选，但两个真实构建浏览器检查各自需要多个模块，选择器会补齐它们但不补测：Cards 组构建 Cards、Slay、Management（`navigation-real-cards-slay.cjs`）和 Softie；Management/Softie/Ecology/World Map 组构建 Management、Softie、Ecology、AEON、World Map（`navigation-real-save-smoke.cjs`）。只有 Cards、Management、Softie 跑真实挂载检查（`apps/shell/tests/module-lifecycle-real.mjs` 只认得这三个内嵌视图），且该脚本固定以 Softie 作为挂载锚点。此行为由 `tools/checks/test_change_scope.py` 覆盖。
+模块级改动不会重新构建全部候选，但两个真实构建浏览器检查各自需要多个模块，选择器会补齐它们但不补测：Cards 组构建 Cards、Slay、Management（`navigation-real-cards-slay.cjs`）和 Softie；Management/Softie/Ecology/World Map 组构建 Management、Softie、Ecology、AEON、World Map（`navigation-real-save-smoke.cjs`）。只有 Cards、Management、Softie 跑真实挂载检查（`apps/shell/tests/module-lifecycle-real.mjs` 只认得这三个内嵌视图），且该脚本固定以 Softie 作为挂载锚点。Slay 单独改动复用 Cards/Slay 导航，不启用只面向 Cards、Management、Softie 的真实挂载检查。Juling 单独改动运行自己的浏览器流程，Shell 或全量范围也会继续运行该流程。AEON 独立工作流继续提供分支反馈。此行为由 `tools/checks/test_change_scope.py` 覆盖。
 
 看选中了什么：`Select the checks this change can reach` 步骤会打印 `changed files`、`selected groups`、`skipped groups`、`reason`、`installs`、`builds`、`checks` 七行；其后未选中的步骤显示 skipped。回归报告 JSON 里的 `groups` 字段记录传给 `regression.py` 的组。
 
@@ -41,7 +44,7 @@ CHANGE_SCOPE_FILES=$'apps/www/index.html\napps/cards/src/game.ts' bash tools/che
 python -X utf8 tools/checks/test_change_scope.py
 ```
 
-用真实 base 验证（`BASE_SHA` 必须是远端已有的完整 SHA，脚本会先 `git fetch` 它）：
+使用普通提交与基线验证。指定完整 SHA，本地对象缺失时脚本才执行 fetch：
 
 ```bash
 BASE_SHA=$(git rev-parse origin/master) bash tools/checks/change-scope.sh

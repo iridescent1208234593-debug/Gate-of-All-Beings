@@ -37,6 +37,8 @@ jobs:
       IRIDESCENTLY_ENVIRONMENT: test
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - name: Name the merge checkout
         # The merge commit is checked out detached; release manifests must record a branch.
         if: github.event_name == 'pull_request'
@@ -47,8 +49,8 @@ jobs:
       - name: Select the checks this change can reach
         id: scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: bash tools/checks/change-scope.sh
+          BASE_SHA: ${{ github.event.forced != true && github.event.before || '' }}
+        run: bash tools/checks/change-scope.sh --report "$RUNNER_TEMP/change-scope.json"
       - name: Check the documentation index and asset sizes
         run: python3 tools/checks/docs-index.py
       # Audits read the lockfiles only (~2s each) and need no install, so they run first: a
@@ -155,7 +157,7 @@ jobs:
         if: steps.scope.outputs.full != 'true' && steps.scope.outputs.build_modules == 'all'
         run: npm run build:modules
       - name: Real-build Juling navigation
-        if: steps.scope.outputs.shell_tests == 'true'
+        if: steps.scope.outputs.juling_navigation == 'true'
         # Real juling SQLite save and inline-module mount through the Shell (#95).
         run: node apps/shell/tests/navigation-real-juling.cjs
       - name: Build homepage candidate
@@ -219,10 +221,12 @@ jobs:
       - name: Regression suite (one module per process; print command diagnostics)
         if: steps.scope.outputs.regression_groups != ''
         env:
-          GROUPS: ${{ steps.scope.outputs.regression_groups }}
+          REGRESSION_GROUPS: ${{ steps.scope.outputs.regression_groups }}
           PORTAL: ${{ steps.scope.outputs.portal }}
         run: |
-          args=(--full --groups "$GROUPS" --report "$RUNNER_TEMP/regression-report.json")
+          args=(--full --groups "$REGRESSION_GROUPS"
+            --report "$RUNNER_TEMP/regression-report.json"
+            --scope-report "$RUNNER_TEMP/change-scope.json")
           if [ "$PORTAL" = true ]; then
             args+=(--modules "$IRIDESCENTLY_STORAGE_ROOT/test/releases/candidate/modules")
           fi
@@ -232,7 +236,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: regression-report
-          path: ${{ runner.temp }}/regression-report.json
+          path: |
+            ${{ runner.temp }}/regression-report.json
+            ${{ runner.temp }}/change-scope.json
           if-no-files-found: ignore
 
   # LAB depends on nothing the build job produces, so it runs in parallel instead of on the
@@ -246,11 +252,13 @@ jobs:
       IRIDESCENTLY_ENVIRONMENT: test
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - name: Select the checks this change can reach
         id: scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: bash tools/checks/change-scope.sh
+          BASE_SHA: ${{ github.event.forced != true && github.event.before || '' }}
+        run: bash tools/checks/change-scope.sh --report "$RUNNER_TEMP/change-scope.json"
       - uses: actions/setup-python@v5
         if: steps.scope.outputs.lab == 'true'
         with:

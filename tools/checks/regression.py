@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services" / "platform"))
 from storage_paths import initialize_storage
 
+CHECK_GROUPS = (
+    "all", "platform", "tools", "cards", "huiguan", "management", "ecology",
+    "softie", "world-map", "activation-core", "www", "shell", "aeon",
+)
+
 
 def run_check(results, name, command, *, cwd=ROOT, env=None):
     """Run one check and append a JSON-safe result without exposing its environment."""
@@ -62,15 +67,31 @@ def main():
                         help="write the machine-readable JSON summary to this file")
     parser.add_argument("--modules", type=Path, help="built modules candidate for the all-roots portal routing check")
     parser.add_argument("--groups",
-                        help="comma-separated check groups selected by tools/checks/change-scope.sh "
-                             "(all, platform, tools, cards, huiguan, management, ecology, softie, world-map, "
-                             "activation-core, www, shell); omit to run every group")
+                        help=f"comma-separated check groups ({', '.join(CHECK_GROUPS)}); omit for all")
+    parser.add_argument("--scope-report", type=Path, help="change-scope JSON to include in the regression report")
     args = parser.parse_args()
-    selected = None
-    if args.groups:
-        selected = {group.strip() for group in args.groups.split(",") if group.strip()}
-        if not selected or "all" in selected:
-            selected = None
+    requested = {group.strip() for group in (args.groups or "").split(",") if group.strip()}
+    unknown = requested.difference(CHECK_GROUPS)
+    if unknown:
+        parser.error(f"unknown check groups: {', '.join(sorted(unknown))}")
+    selected = requested if requested and "all" not in requested else None
+    if selected is not None:
+        full_only = selected & {"management", "ecology", "softie", "world-map", "www", "shell"}
+        if full_only and not args.full:
+            parser.error(f"check groups require --full: {', '.join(sorted(full_only))}")
+        if "shell" in selected and args.modules is None:
+            parser.error("the shell group requires --modules with a built modules candidate")
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    scope = None
+    if args.scope_report:
+        try:
+            scope = json.loads(args.scope_report.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            parser.error(f"cannot read scope report: {error}")
+        if (not isinstance(scope, dict) or scope.get("head_sha") != head
+                or not isinstance(scope.get("regression_groups"), list)
+                or sorted(scope["regression_groups"], key=str) != sorted(selected or {"all"})):
+            parser.error("scope report does not match the checkout and selected regression groups")
 
     def wants(*names):
         """Whether the selected groups overlap names; no --groups means every group."""
@@ -127,6 +148,8 @@ def main():
         npm_name = "npm.cmd" if os.name == "nt" else "npm"
         npm = shutil.which(npm_name) or npm_name
         if wants("tools"):
+            run("CI change scope", [sys.executable, "-X", "utf8", "tools/checks/test_change_scope.py"])
+            run("CI regression results", [sys.executable, "-X", "utf8", "tools/checks/test_regression.py"])
             run("release boundary and hash contracts", [node, "tools/release/test-release-artifacts.mjs"])
             publisher_check = ROOT / "tools/release/test-publish-release.mjs"
             if publisher_check.exists():
@@ -136,6 +159,8 @@ def main():
         # route/credential suites from the app directory, where its tsconfig path aliases resolve.
         if wants("activation-core"):
             run("activation-core", [npm, "test", "--prefix", "apps/activation-core"])
+        if wants("aeon"):
+            run("AEON regression and headless validation", [npm, "test", "--prefix", "apps/aeon"])
         if args.full:
             commands = []
             if wants("cards"):
@@ -187,9 +212,12 @@ def main():
             file = ROOT / relative
             if file.suffix == ".py" and file.is_file():
                 ast.parse(file.read_text(encoding="utf-8-sig"), filename=relative)
-        report = {"source_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip(),
-                  "groups": "all" if selected is None else ",".join(sorted(selected)),
-                  "checks": results, "passed": all(item["passed"] for item in results)}
+        if selected is not None and not results:
+            print("Selected regression groups produced no checks", file=sys.stderr, flush=True)
+        report = {"source_head": head, "groups": "all" if selected is None else ",".join(sorted(selected)),
+                  "checks": results, "passed": bool(results) and all(item["passed"] for item in results)}
+        if scope is not None:
+            report["change_scope"] = scope
         if args.report:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
