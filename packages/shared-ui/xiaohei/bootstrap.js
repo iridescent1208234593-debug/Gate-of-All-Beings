@@ -12,7 +12,7 @@
   const r=await fetch(asset+'model-config.json',{cache:'no-store',credentials:'same-origin'});
   if(!r.ok||!r.headers.get('content-type')?.startsWith('application/json'))return;
   const cfg=await r.json();
-  if(typeof cfg.model!=='string'||!cfg.model.startsWith(asset+'model/')||typeof cfg.idle!=='string')return;
+  if(!cfg||cfg.enabled===false||typeof cfg.model!=='string'||!cfg.model.startsWith(asset+'model/')||typeof cfg.idle!=='string')return;
   const shared='/shared/shared-ui/xiaohei/';
   const css=document.createElement('link');css.rel='stylesheet';css.href=shared+'site-pet.css';document.head.append(css);
   for(const f of ['mount.js','appearance.js','cursor-skins.js'])await script(shared+f);

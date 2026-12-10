@@ -17,6 +17,12 @@ test('static public checkout requires neither assets nor a key',async()=>{
  const miss=await run({ok:false});
  assert.deepEqual(miss.appended,[]);
  assert.deepEqual(miss.requested,[['/__xiaohei/model-config.json','same-origin']]);
+ for(const file of ['../../huiguan/__xiaohei/model-config.json','../public/__xiaohei/model-config.json']){
+  const config=JSON.parse(readFileSync(join(__dirname,file),'utf8'));
+  assert.deepEqual(config,{enabled:false});
+  const off=await run({ok:true,headers:new Headers({'content-type':'application/json'}),json:async()=>config});
+  assert.deepEqual(off.appended,[]);
+ }
  const app=await run({ok:true,headers:new Headers({'content-type':'text/html'})});
  assert.deepEqual(app.appended,[]);
 });

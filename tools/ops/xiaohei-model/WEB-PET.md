@@ -7,6 +7,6 @@
 - 审查 `ASSET-AUDIT.md` 逐文件表，先看未使用项与原因。桌宠按奕潞提供的署名条件；光标与皮肤保存来源，不宣称可公开再分发。
 - `artwork.aesgcm` 是 AES-256-GCM 离线密文：26 张网页光标、5 段透明 WebP、2 张横向输入框皮肤及 10 个 UI 图标，共 43 件实际用到的美术文件；另按同包保存浏览器导出的热点表。旧模型密文 `model.aesgcm` 是另一把独立密钥。
 - 用 `artwork-bundle.mjs verify BUNDLE ZIP` 比对素材 ZIP；用 `open` 恢复到现有仓库之外受限目录的新文件。命令均只从标准输入读 64 位十六进制密钥，不把密钥写到 Git、聊天、命令参数或 CI 日志。部署方另外以受控方式交付密钥。
-- 预览时，站点内的 `/shared/shared-ui/xiaohei/` 仅放 `packages/shared-ui/xiaohei/` 的代码；经批准的私有测试服务在同源的 `/__xiaohei/` 挂载经校验且允许使用的解密文件、模型配置和部署方按原许可自行安装的 Live2D Web 依赖（Core 05、Pixi 6、CSP 适配、pixi-live2d-display）。相关 SDK、密钥和本机预览服务器不在密文。双站默认不挂载该 URL，公共构建不需要密钥或素材。
+- 预览时，站点内的 `/shared/shared-ui/xiaohei/` 仅放 `packages/shared-ui/xiaohei/` 的代码；经批准的私有测试服务在同源的 `/__xiaohei/` 挂载经校验且允许使用的解密文件、模型配置和部署方按原许可自行安装的 Live2D Web 依赖（Core 05、Pixi 6、CSP 适配、pixi-live2d-display）。相关 SDK、密钥和本机预览服务器不在密文。公共源码自带无素材、无密钥的禁用描述符；西木会馆默认探测返回 HTTP 200，不会为私有资源产生 404。双站的授权预览可在同源根路径覆盖这个描述符，不启用公共部署。
 - 模型配置示例：`{"idle":"Idle","model":"/__xiaohei/model/小黑轻量/local-preview.model3.json"}`。模型适配文件是代码之外的模型描述，随美术密文保存。浏览器实时渲染时会接收可读取的模型/图标文件；Git 加密不是网页防提取。不要把解密目录挂上公用静态目录或 CDN。
 - 老分支早期已有 3 张备用 WebP（公开历史无法撤回而不改写历史）；新版本工作树将它们删除，不带入任何新增明文。不合并、不部署。

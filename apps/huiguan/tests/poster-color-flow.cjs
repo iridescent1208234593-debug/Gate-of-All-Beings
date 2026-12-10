@@ -69,6 +69,9 @@ const server = spawn('python', ['-u', '-c', fixture, root, temp], { cwd: root, w
    await context.route('**/api/official/**', route => route.request().method() === 'GET' ? route.fulfill({ contentType: 'application/json', body: '{"characters":[],"stickers":[],"nodes":[],"links":[]}' }) : route.continue());
    assert.equal((await context.request.post(base + '/api/auth', { data: { username: 'poster_' + width, password: 'test-only-password' }, timeout: 60000 })).status(), 200);
    const page = await context.newPage();
+   const config = await context.request.get(base + '/__xiaohei/model-config.json');
+   assert.equal(config.status(), 200, 'Public checkout serves a disabled desktop-pet descriptor');
+   assert.deepEqual(await config.json(), { enabled: false });
    const errors = []; page.on('pageerror', error => errors.push(error.message));
    const consoleErrors = [];
    page.on('dialog', async dialog => { console.log('Browser dialog:', dialog.message()); await dialog.dismiss(); });
@@ -219,6 +222,7 @@ const server = spawn('python', ['-u', '-c', fixture, root, temp], { cwd: root, w
    assert.equal((await context.request.post(base + '/api/official/image/add', { multipart: { metadata: JSON.stringify({ character_id: 1, filename: 'test-only.png' }), image: { name: 'test-only.png', mimeType: 'image/png', buffer: image } } })).status(), 403);
    assert.equal((await context.request.post(base + '/api/posters/delete', { data: { id: -1, padding: 'x'.repeat(3 * 1024 * 1024) } })).status(), 404);
    assert.deepEqual(errors, []);
+   assert.equal(await page.locator('#qxp').count(), 0, 'Public checkout does not mount the desktop pet');
    assert.deepEqual(consoleErrors, []);
    results.push({ viewportWidth: width, sourceImageBytes: image.length, posterDimensions: [1080, 1920], posterExactPrimaryPixels: exactPrimaryPixels, sourcePrimary: '#b83e4e', displaySurfaceRGB: [184, 62, 78], showcaseDownloadDimensions: [showcaseMetadata.width, showcaseMetadata.height], showcaseExactPrimaryPixels: showcasePrimaryPixels, indexOnlyFallbackPrimary: '#1a1f2e', opaqueSandbox: true, pageErrors: errors, consoleErrors, result: 'PASS' });
    console.log(width + 'px: generation → Blob file upload → save → PNG download → reload/edit → live saved HEX in old showcase PASS; opaque showcase PNG export and MIME/8MB/account checks PASS');
