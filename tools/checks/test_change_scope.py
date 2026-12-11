@@ -284,6 +284,9 @@ class ChangeScopeTests(unittest.TestCase):
             wrong = self.run_scope(repo, {**env, "GITHUB_SHA": old_base})
             self.assertNotEqual(wrong.returncode, 0)
             self.assertIn("requires the merge commit", wrong.stderr)
+            wrong_ref = self.run_scope(repo, {**env, "GITHUB_REF": "refs/heads/feature"})
+            self.assertNotEqual(wrong_ref.returncode, 0)
+            self.assertIn("requires the merge commit", wrong_ref.stderr)
             self.git(repo, "checkout", "-q", "feature")
             non_merge = self.run_scope(repo, {**env, "GITHUB_SHA": self.git(repo, "rev-parse", "HEAD")})
             self.assertNotEqual(non_merge.returncode, 0)
@@ -319,6 +322,16 @@ class ChangeScopeTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn("full=true", completed.stdout)
         self.assertIn("manual dispatch selects everything", completed.stdout)
+
+    def test_fixture_trailing_newline_does_not_inflate_changed_file_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "scope.json"
+            completed = self.run_scope(ROOT, {"CHANGE_SCOPE_FILES": "apps/juling/server.js\n"}, "--report", report)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            scope = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(scope["base_source"], "fixture")
+            self.assertEqual(scope["changed_file_count"], 1)
+            self.assertEqual(scope["selected_groups"], ["juling"])
 
 
 if __name__ == "__main__":

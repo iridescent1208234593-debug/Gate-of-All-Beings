@@ -1,6 +1,7 @@
 """Run regression modules in separate processes with disposable external storage."""
 import argparse
 import ast
+import concurrent.futures
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,20 +23,32 @@ CHECK_GROUPS = (
 )
 
 
-def run_check(results, name, command, *, cwd=ROOT, env=None):
+def run_check(results, name, command, *, cwd=ROOT, env=None, capture=False, print_lock=None):
     """Run one check and append a JSON-safe result without exposing its environment."""
     command = [str(part) for part in command]
     command_text = shlex.join(command)
-    print(f"\n[{name}]", flush=True)
-    print(f"  command: {command_text}", flush=True)
-    print(f"  cwd: {Path(cwd).resolve()}", flush=True)
+    header = [
+        f"\n[{name}]",
+        f"  command: {command_text}",
+        f"  cwd: {Path(cwd).resolve()}",
+    ]
+    if not capture:
+        for line in header:
+            print(line, flush=True)
     started = time.monotonic()
 
     def elapsed():
         return round(time.monotonic() - started, 2)
 
     try:
-        result = subprocess.run(command, cwd=cwd, env=env)
+        if capture:
+            result = subprocess.run(
+                command, cwd=cwd, env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace",
+            )
+        else:
+            result = subprocess.run(command, cwd=cwd, env=env)
     except Exception as error:
         # A missing executable is a failed check, not a batch-level crash.
         results.append({"check": name, "passed": False, "status": "failed",
@@ -43,7 +57,13 @@ def run_check(results, name, command, *, cwd=ROOT, env=None):
                         "cwd": str(Path(cwd).resolve()),
                         "error": f"{type(error).__name__}: {error}",
                         "diagnostic": "检查工具或其依赖未安装；请先完成 CI/工作区依赖安装"})
-        print(f"  result: FAIL ({type(error).__name__}: {error})", flush=True)
+        if capture:
+            with print_lock or threading.Lock():
+                for line in header:
+                    print(line, flush=True)
+                print(f"  result: FAIL ({type(error).__name__}: {error})", flush=True)
+        else:
+            print(f"  result: FAIL ({type(error).__name__}: {error})", flush=True)
         return
     passed = result.returncode == 0
     item = {"check": name, "passed": passed, "status": "passed" if passed else "failed",
@@ -54,9 +74,18 @@ def run_check(results, name, command, *, cwd=ROOT, env=None):
         item["cwd"] = str(Path(cwd).resolve())
         item["exit_code"] = result.returncode
         item["diagnostic"] = "检查进程已退出；查看上方同名模块的子进程输出，并可复制 command 重跑"
-        print(f"  result: FAIL (exit code {result.returncode})", flush=True)
+        footer = f"  result: FAIL (exit code {result.returncode})"
     else:
-        print("  result: PASS", flush=True)
+        footer = "  result: PASS"
+    if capture:
+        with print_lock or threading.Lock():
+            for line in header:
+                print(line, flush=True)
+            if result.stdout:
+                print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
+            print(footer, flush=True)
+    else:
+        print(footer, flush=True)
     results.append(item)
 
 
@@ -69,7 +98,11 @@ def main():
     parser.add_argument("--groups",
                         help=f"comma-separated check groups ({', '.join(CHECK_GROUPS)}); omit for all")
     parser.add_argument("--scope-report", type=Path, help="change-scope JSON to include in the regression report")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="parallel worker count for independent huiguan checks (default: 1)")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
     requested = {group.strip() for group in (args.groups or "").split(",") if group.strip()}
     unknown = requested.difference(CHECK_GROUPS)
     if unknown:
@@ -119,6 +152,37 @@ def main():
         def run(name, command, extra=None):
             run_check(results, name, command, cwd=ROOT, env={**env, **(extra or {})})
 
+        print_lock = threading.Lock()
+        worker_seq = 0
+
+        def run_batch(items):
+            nonlocal worker_seq
+            if args.workers <= 1 or len(items) <= 1:
+                for name, command in items:
+                    run(name, command)
+                return
+            # Prepare an isolated storage root per concurrent check so SQLite/files never collide.
+            prepared = []
+            for name, command in items:
+                worker_seq += 1
+                sub_root = Path(temporary) / f"worker-{worker_seq}"
+                sub_root.mkdir(parents=True, exist_ok=True)
+                os.environ["IRIDESCENTLY_STORAGE_ROOT"] = str(sub_root)
+                initialize_storage()
+                prepared.append((name, command, {**env, "IRIDESCENTLY_STORAGE_ROOT": str(sub_root)}))
+            os.environ["IRIDESCENTLY_STORAGE_ROOT"] = temporary
+
+            def _exec(entry):
+                item_name, item_cmd, item_env = entry
+                local_results = []
+                run_check(local_results, item_name, item_cmd, cwd=ROOT, env=item_env,
+                          capture=True, print_lock=print_lock)
+                return local_results
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+                for local_results in pool.map(_exec, prepared):
+                    results.extend(local_results)
+
         # The sealed-runtime test bundles Cards and Softie services with their own dependencies;
         # without them it fails with an esbuild resolve error that hides the real cause.
         required = ["node_modules", "apps/cards/node_modules", "apps/softie/node_modules", "apps/activation-core/node_modules"]
@@ -142,8 +206,13 @@ def main():
                                  ("cards", "apps/cards/tests")):
             if not wants(group):
                 continue
-            for file in sorted((ROOT / directory).glob("test_*.py")):
-                run(str(file.relative_to(ROOT)), [sys.executable, "-X", "utf8", str(file)])
+            py_items = [(str(file.relative_to(ROOT)), [sys.executable, "-X", "utf8", str(file)])
+                        for file in sorted((ROOT / directory).glob("test_*.py"))]
+            if group == "huiguan" and args.workers > 1:
+                run_batch(py_items)
+            else:
+                for name, command in py_items:
+                    run(name, command)
         node = shutil.which("node") or "node"
         npm_name = "npm.cmd" if os.name == "nt" else "npm"
         npm = shutil.which(npm_name) or npm_name
@@ -159,7 +228,9 @@ def main():
         # route/credential suites from the app directory, where its tsconfig path aliases resolve.
         if wants("activation-core"):
             run("activation-core", [npm, "test", "--prefix", "apps/activation-core"])
-        if wants("aeon"):
+        # AEON has its own dedicated workflow (.github/workflows/aeon.yml); only run it in
+        # regression.py when explicitly requested via --groups aeon to avoid duplicating ~53s on full runs.
+        if selected is not None and "aeon" in selected:
             run("AEON regression and headless validation", [npm, "test", "--prefix", "apps/aeon"])
         if args.full:
             commands = []
@@ -177,8 +248,9 @@ def main():
             for module in ("management", "ecology", "softie"):
                 if wants(module):
                     commands.append((module, [npm, "test", "--prefix", "apps/" + module]))
+            huiguan_commands = []
             if wants("huiguan"):
-                commands.extend([
+                huiguan_commands.extend([
                     ("OAuth return allowlist", [npm, "run", "test:huiguan-auth-next"]),
                     ("OAuth mock browser", [npm, "run", "test:oauth-mock"]),
                     ("OAuth existing-only browser", [node, "apps/huiguan/tests/oauth-e2e.cjs", "--existing-only"]),
@@ -190,11 +262,13 @@ def main():
                 for test in ("character-text-draft", "coc-sheet-ui", "form-flow", "fan-dialog-focus", "fan-owner-status",
                              "fan-review-desk", "fan-review-sync", "member-action-wiring", "oc-revisions",
                              "poster-color-flow", "gallery-a11y-browser", "coc-sheet-browser"):
-                    commands.append(("Huiguan " + test, [node, f"apps/huiguan/tests/{test}.cjs"]))
+                    huiguan_commands.append(("Huiguan " + test, [node, f"apps/huiguan/tests/{test}.cjs"]))
             if wants("www"):
                 commands.append(("Gallery engine", [npm, "test", "--prefix", "apps/www/gallery-engine"]))
             for name, command in commands:
                 run(name, command)
+            if huiguan_commands:
+                run_batch(huiguan_commands)
             if modules and wants("shell", "platform"):
                 modules = str(modules)
                 run("Built modules contain no unreviewed own-domain URLs",

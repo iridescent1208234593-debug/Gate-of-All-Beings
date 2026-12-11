@@ -15,7 +15,7 @@ name: Regression
 # alone.
 on:
   push:
-    branches: ['**']
+    branches: ['master']
   pull_request:
   workflow_dispatch:
 
@@ -224,7 +224,7 @@ jobs:
           REGRESSION_GROUPS: ${{ steps.scope.outputs.regression_groups }}
           PORTAL: ${{ steps.scope.outputs.portal }}
         run: |
-          args=(--full --groups "$REGRESSION_GROUPS"
+          args=(--full --workers 3 --groups "$REGRESSION_GROUPS"
             --report "$RUNNER_TEMP/regression-report.json"
             --scope-report "$RUNNER_TEMP/change-scope.json")
           if [ "$PORTAL" = true ]; then
@@ -303,3 +303,10 @@ jobs:
           "$RUNNER_TEMP/lab-venv/bin/python" -m pip install -q -r apps/huiguan-lab/server/requirements.txt
           cd apps/huiguan-lab/server
           "$RUNNER_TEMP/lab-venv/bin/python" -m pytest -q -p no:cacheprovider tests
+      - name: Keep the LAB change scope
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-change-scope
+          path: ${{ runner.temp }}/change-scope.json
+          if-no-files-found: ignore

@@ -49,7 +49,12 @@ diff_known=false
 reason="base unavailable selects everything (fail open)"
 if [ -n "${CHANGE_SCOPE_FILES+set}" ]; then
   base_source="fixture"
-  [ -z "$CHANGE_SCOPE_FILES" ] || mapfile -t changed <<< "$CHANGE_SCOPE_FILES"
+  if [ -n "$CHANGE_SCOPE_FILES" ]; then
+    mapfile -t raw_changed <<< "$CHANGE_SCOPE_FILES"
+    for item in "${raw_changed[@]}"; do
+      [ -n "$item" ] && changed+=("$item")
+    done
+  fi
   diff_known=true
 else
   case "${GITHUB_EVENT_NAME:-}" in
@@ -347,7 +352,12 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >> "$GITHUB_STEP_SUMMARY" || exit 1
 fi
 if [ -n "$report" ]; then
-  python - "$report" "$head" "$base" "$base_source" "$count" "$groups_out" "$skipped" "$regression_groups" "$reason" <<'PYTHON' || exit 1
+  if python3 -c '' >/dev/null 2>&1; then
+    py=python3
+  else
+    py=python
+  fi
+  "$py" - "$report" "$head" "$base" "$base_source" "$count" "$groups_out" "$skipped" "$regression_groups" "$reason" <<'PYTHON' || exit 1
 import json
 from pathlib import Path
 import sys
