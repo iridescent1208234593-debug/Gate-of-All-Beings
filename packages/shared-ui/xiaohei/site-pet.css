@@ -133,23 +133,23 @@ html[data-qxp-tools-icons=solid] #qxp .qxp-icon[data-icon=tools]{--qxp-glyph:url
 #qxp #qxp-dock[data-mouse-tools] #qxp-touch-tools{display:none}
 #qxp #stage[data-render=fallback] #demo-image{--gif-edge:90.3%;--gif-top:4.3%}
 
-/* Keep the image slices and the actual editable inset separate on multiline fields. */
+/* Multiline skins keep the original ornament at a fixed size and a full-width text well. */
 html.qxp-integrated[data-qxp-search-theme]:not([data-qxp-search-theme=site]) textarea:not(form:has(input[type=password]) *){
+ --qxp-multiline-paper:#fff4ea;
+ --qxp-multiline-art:url("/__xiaohei/ime-skin2_1.png");
+ --qxp-multiline-art-w:58px;--qxp-multiline-art-h:31px;--qxp-multiline-cap:30px;--qxp-multiline-cut:18px;
  box-sizing:border-box;min-height:138px;line-height:1.55;resize:vertical;
  color:#382c26;caret-color:#382c26;
- border-width:12px 65px 12px 11px;padding:40px 10px 9px;
+ border:2px solid #735647;border-image:none;border-radius:8px;padding:32px 13px 12px;
+ background:linear-gradient(to bottom,transparent var(--qxp-multiline-cut),var(--qxp-multiline-paper) var(--qxp-multiline-cut)) padding-box, linear-gradient(to left,transparent var(--qxp-multiline-cap),var(--qxp-multiline-paper) var(--qxp-multiline-cap)) padding-box,
+   var(--qxp-multiline-art) right top / var(--qxp-multiline-art-w) var(--qxp-multiline-art-h) no-repeat padding-box,
+   var(--qxp-multiline-paper);
 }
-html.qxp-integrated:not([data-qxp-search-theme=site]) textarea::placeholder{color:#69534a;opacity:1}
+html.qxp-integrated[data-qxp-search-theme]:not([data-qxp-search-theme=site]) textarea:not(form:has(input[type=password]) *)::placeholder{color:#69534a;opacity:1}
 html.qxp-integrated[data-qxp-search-theme=kitchen][data-qxp-search-theme] textarea:not(form:has(input[type=password]) *){
- border-width:24px 98px 18px 42px;padding:12px 10px 9px;
-}
-@media(max-width:540px){
- html.qxp-integrated[data-qxp-search-theme]:not([data-qxp-search-theme=site]) textarea:not(form:has(input[type=password]) *){
-  border-right-width:50px;border-image-width:12px 50px 12px 11px;
- }
- html.qxp-integrated[data-qxp-search-theme=kitchen][data-qxp-search-theme] textarea:not(form:has(input[type=password]) *){
-  border-width:24px 58px 18px 25px;border-image-width:24px 58px 18px 25px;
- }
+ --qxp-multiline-art:url("/__xiaohei/ime-skin1.png");
+ --qxp-multiline-art-w:117px;--qxp-multiline-art-h:47px;--qxp-multiline-cap:46px;--qxp-multiline-cut:49px;
+ padding-top:46px;
 }
 
 #qxp #qxp-dock[data-touch-tools] #qxp-touch-tools{display:none}
