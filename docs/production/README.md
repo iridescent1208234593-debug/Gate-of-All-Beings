@@ -9,6 +9,7 @@
 
 | 文件 | 给谁 |
 | --- | --- |
+| [全组协作与文档索引](collaboration-readable-intake.md) | 全组：中文工单、文档来源与候选接入说明 |
 | [general.md](general.md) | 所有组：通用交付标准、AI 使用规则、先后顺序 |
 | [design.md](design.md) | 总策划组 |
 | [art.md](art.md) | 美术组 |
