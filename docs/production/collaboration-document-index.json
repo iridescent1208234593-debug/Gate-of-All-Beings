@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "public_sources": [
+    {
+      "id": "production-general",
+      "title": "所有组通用交付标准",
+      "source": "github",
+      "path": "docs/production/general.md",
+      "url": "https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/blob/master/docs/production/general.md",
+      "observed_blob_sha": "c82aaaadb711048d63e9d3bbac72c91a07a18199",
+      "visibility": "public",
+      "groups": [
+        "all"
+      ],
+      "note": "包含 2026-11-08 AI 规则旧版本；纯手搓共创组现行政策须由负责人复核，不可据旧版自动放行。",
+      "review_status": "source_verified_policy_not_approved"
+    },
+    {
+      "id": "asset-registry",
+      "title": "资产登记、版本、来源与授权",
+      "source": "github",
+      "path": "docs/asset-registry.md",
+      "url": "https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/blob/master/docs/asset-registry.md",
+      "observed_blob_sha": "fbd0e7431f63a8cd86596eae2eed8f4f232edd7d",
+      "visibility": "public",
+      "groups": [
+        "asset",
+        "art",
+        "model",
+        "development"
+      ],
+      "note": "技术实现说明，不等同于具体作品授权。",
+      "review_status": "source_verified_policy_not_approved"
+    },
+    {
+      "id": "lingxi-design",
+      "title": "灵息设计系统",
+      "source": "github",
+      "path": "docs/design/lingxi-design-system.md",
+      "url": "https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/blob/master/docs/design/lingxi-design-system.md",
+      "observed_blob_sha": "25e02b2dace7331ce456c57e76f8ea0a8b96093c",
+      "visibility": "public",
+      "groups": [
+        "ui",
+        "development",
+        "art"
+      ],
+      "note": "用于界面规范与验收。",
+      "review_status": "source_verified_policy_not_approved"
+    },
+    {
+      "id": "huiguan-design",
+      "title": "西木会馆组件与样式指南",
+      "source": "github",
+      "path": "apps/huiguan/design-system/design-system.md",
+      "url": "https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/blob/master/apps/huiguan/design-system/design-system.md",
+      "observed_blob_sha": "32233bc37b07e4e0e9bf299e83330b86a56acb02",
+      "visibility": "public",
+      "groups": [
+        "ui",
+        "development"
+      ],
+      "note": "与灵息设计系统并存，按目标模块核对。",
+      "review_status": "source_verified_policy_not_approved"
+    },
+    {
+      "id": "creator-identity",
+      "title": "共创身份与账户联动候选",
+      "source": "github",
+      "path": "docs/development/HUIGUAN_CREATOR_ROLLOUT.md",
+      "url": "https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/blob/master/docs/development/HUIGUAN_CREATOR_ROLLOUT.md",
+      "observed_blob_sha": "2bcafb13e06f2e010d311a4b346384b4764e3685",
+      "visibility": "public",
+      "groups": [
+        "management",
+        "development"
+      ],
+      "note": "候选方案，不能视为线上状态或成员公开授权。",
+      "review_status": "source_verified_policy_not_approved"
+    },
+    {
+      "id": "art-orders",
+      "title": "原美术工单使用与运维说明",
+      "source": "github",
+      "path": "apps/art-orders/README.md",
+      "url": "https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/blob/master/apps/art-orders/README.md",
+      "observed_blob_sha": "6b7f5576f9615a5c93f5c15d3e2f0857bc37963e",
+      "visibility": "public",
+      "groups": [
+        "art",
+        "management",
+        "development"
+      ],
+      "note": "保留既有美术工单与历史数据。",
+      "review_status": "source_verified_policy_not_approved"
+    }
+  ],
+  "restricted_source_slots": [
+    {
+      "id": "member-roster",
+      "title": "共创成员名录与个人链接",
+      "visibility": "restricted",
+      "status": "awaiting_authorized_source",
+      "url": null
+    },
+    {
+      "id": "org-routing",
+      "title": "组织架构与任务对接链",
+      "visibility": "restricted",
+      "status": "awaiting_authorized_source",
+      "url": null
+    },
+    {
+      "id": "management-policy",
+      "title": "项目管理与 DDL 制度",
+      "visibility": "restricted",
+      "status": "awaiting_authorized_source",
+      "url": null
+    },
+    {
+      "id": "rights-policy",
+      "title": "作品使用权、署名权与贡献管理",
+      "visibility": "restricted",
+      "status": "awaiting_authorized_source",
+      "url": null
+    },
+    {
+      "id": "planning",
+      "title": "策划案与版本计划",
+      "visibility": "restricted",
+      "status": "awaiting_authorized_source",
+      "url": null
+    },
+    {
+      "id": "asset-ledger",
+      "title": "各组素材与授权台账",
+      "visibility": "restricted",
+      "status": "awaiting_authorized_source",
+      "url": null
+    }
+  ]
+}
