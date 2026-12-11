@@ -28,6 +28,7 @@ const ModeHall=lazy(()=>import('./ModeHall'));
 const ShoreMode=lazy(()=>import('./ShoreMode'));
 const UnifiedJourney=lazy(()=>import('./UnifiedJourney').then(m=>({default:m.UnifiedJourney})));
 const JournalApp=lazy(()=>import('../journal/JournalApp').then(m=>({default:m.JournalApp})));
+
 type View = 'shore'|'management'|'home'|'hall'|'collection'|'world'|'ecosystem'|'journey'|'journal';
 const navs: {id:View;label:string;icon:typeof Home;hidden?:boolean}[]=[{id:'shore',label:'雾隐浅滩',icon:MapIcon,hidden:true},{id:'home',label:'门庭',icon:Home},{id:'management',label:'灵境会馆',icon:Home},{id:'hall',label:'会馆日常',icon:Sprout},{id:'collection',label:'灵卡图鉴',icon:BookOpen},{id:'world',label:'万灵志',icon:BookOpen},{id:'ecosystem',label:'灵境生态',icon:Sprout}];
 navs.push({id:'journey',label:'共同旅途',icon:BookOpen});
