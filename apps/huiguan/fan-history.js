@@ -210,7 +210,11 @@
         reason.focus();
         return;
       }
-      if (!window.confirm(`确定将画廊 #${id} 的当前版本重新送审？复审通过前不会公开展示。`)) return;
+      if (!(await window.IridescentlyFeedback.confirm({
+        title: "重新送审？",
+        message: `确定将画廊 #${id} 的当前版本重新送审？复审通过前不会公开展示。`,
+        confirmText: "确定送审",
+      }))) return;
 
       reopenPending = true;
       submit.disabled = true;

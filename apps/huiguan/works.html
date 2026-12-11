@@ -9,6 +9,8 @@
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="/design-system/design-system.css">
 <link rel="stylesheet" href="/design-system/ui/lxh-ui.css">
+<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261207">
+<script src="/design-system/ui/feedback.js?v=20261207" defer></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{min-height:100vh;padding:72px var(--qc-sp-4) 60px;line-height:1.6}
@@ -281,7 +283,12 @@ async function addCmt(e, id){
   return false;
 }
 async function delCmt(id, cmtId){
-  if (!confirm('确定删除这条评论？')) return;
+  if (!(await window.IridescentlyFeedback.confirm({
+    title: '删除评论？',
+    message: '确定删除这条评论？',
+    confirmText: '删除',
+    danger: true,
+  }))) return;
   try {
     const d = await (await fetch('/api/official/fanart/comment/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cmtId, thread: 'sub' }) })).json();
     if (!d.ok) throw new Error(d.error || '删除失败');
@@ -290,7 +297,12 @@ async function delCmt(id, cmtId){
 }
 
 async function delArt(id, btn){
-  if (!confirm('确定删除这张图吗？它在主册和副册的评论，以及点赞 / 喜欢 / 踩都会一起删除。')) return;
+  if (!(await window.IridescentlyFeedback.confirm({
+    title: '删除同人图？',
+    message: '确定删除这张图吗？它在主册和副册的评论，以及点赞 / 喜欢 / 踩都会一起删除。',
+    confirmText: '确认删除',
+    danger: true,
+  }))) return;
   btn.disabled = true;
   try {
     const d = await (await fetch('/api/official/fanart/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();

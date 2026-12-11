@@ -7,6 +7,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>同人画廊 · 西木会馆</title>
 <link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261207">
+<script src="/design-system/ui/feedback.js?v=20261207" defer></script>
 <style>
 :root{--bg:#f5f0e8;--panel:#fbf8f2;--paper:#fffdf8;--border:#d4cfbe;--line:rgba(58,74,62,.12);--text:#3a4a3e;--dim:#5a6e5e;--accent:#5a9e8f;--accent-soft:rgba(90,158,143,.12);--gold:#c99a2e;--gold-soft:rgba(212,168,64,.12);--seal:#b3543f;--danger:#b3543f;--shadow:0 10px 28px rgba(40,52,45,.12)}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -401,7 +403,7 @@ button{font-family:inherit}
 const PAGE = 12;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const toast = msg => (window.RFX && RFX.toast ? RFX.toast(msg) : alert(msg));
+const toast = msg => (window.RFX && RFX.toast ? RFX.toast(msg) : window.IridescentlyFeedback?.toast(msg));
 // #charForm：首页跳过开场并直接展开登记表单
 const editHref = code => '/?edit=' + encodeURIComponent(code || '') + '#charForm';
 const showHref = code => 'show.html?code=' + encodeURIComponent(code || '');

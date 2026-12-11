@@ -1106,8 +1106,13 @@
     }, 1400);
   }
 
-  function confirmDiscard() {
-    return !state.dirty || confirm("当前档案有未保存的改动，刷新后会丢失。继续？");
+  async function confirmDiscard() {
+    return !state.dirty || await window.IridescentlyFeedback.confirm({
+      title: "放弃未保存的改动？",
+      message: "当前档案有未保存的改动，刷新后会丢失。继续？",
+      confirmText: "继续",
+      danger: true,
+    });
   }
 
   function bindEvents() {
