@@ -245,6 +245,11 @@ def route(host, path):
     p = (path or "").split("?")[0]
     if p == '/__server/status':
         return PublicStatusHandler, {}
+    # Serve only the work-order frontend. The source tree also contains operator tools.
+    if p == "/art-orders":
+        return RedirectHandler, {"location": "/art-orders/"}
+    if re.fullmatch(r"/art-orders/(?:index\.html|app\.js|style\.css|config\.js|project\.(?:html|css|mjs)|assets/fonts/(?:fonts\.css|[0-9a-f]{16}\.woff2))?", p):
+        return StaticHandler, {"root": str(CODE_ROOT / "apps" / "art-orders"), "strip": "/art-orders"}
     # Same-origin on every host, so each game (zszm, spirit, huiguan, main site) can reach it.
     if p.startswith('/api/progress/'):
         return ProgressHandler, {}

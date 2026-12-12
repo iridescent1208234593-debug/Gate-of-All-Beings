@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#304b41">
+  <title>项目工作台 · 西木会馆</title>
+  <link rel="stylesheet" href="assets/fonts/fonts.css?v=1">
+  <link rel="stylesheet" href="style.css?v=20261212-workspace">
+  <link rel="stylesheet" href="/shared/shared-ui/lingxi.css">
+  <link rel="stylesheet" href="project.css?v=20261212-workspace">
+</head>
+<body class="project-view">
+  <aside class="sidebar project-sidebar">
+    <a class="brand" href="./#board"><span>西木会馆<small>众生之门 · 共创工单</small></span></a>
+    <div class="nav-label">手记 / WORKSPACE</div>
+    <nav aria-label="共创工作台">
+      <a href="./#board">任务公告栏</a>
+      <a href="./#collaboration">全组工单</a>
+      <a href="#changes-title" aria-current="page">项目动态</a>
+      <a href="#cards-title">众生牌录 · 灵卡调校</a>
+      <a href="#river-title">河陆 · 物品配置</a>
+    </nav>
+    <p class="project-sidebar-note">每一份创作，都有迹可循。</p>
+  </aside>
+  <main class="project-main">
+    <header class="project-top"><span>共创组 <i>/</i> <b>项目工作台</b></span><a href="./#collaboration">返回工单 ↗</a></header>
+    <div class="project-heading">
+      <p class="eyebrow">PROJECT WORKSPACE</p>
+      <h1>项目动态与游戏调校</h1>
+      <p>了解项目进展，提出改动建议，在测试环境探索不同的游戏配置。</p>
+      <p class="project-caption">配置调整仅用于候选测试；合入代码不代表已经上线。</p>
+    </div>
+    <div class="project-layout">
+      <section class="project-panel project-activity" aria-labelledby="changes-title">
+        <div class="project-panel-heading"><div><p class="eyebrow">DEVELOPMENT</p><h2 id="changes-title">众生之门项目动态</h2></div><a class="project-link" href="https://github.com/iridescent1208234593-debug/Gate-of-All-Beings">主仓库 ↗</a></div>
+        <form id="filters"><label>查看 <select id="kind"><option value="pulls">改动提案和合入记录</option><option value="issues">需求与问题</option><option value="commits">主线修改记录</option><option value="releases">已发布的版本</option></select></label>
+        <button class="outline" type="submit">刷新</button></form>
+        <p id="status" role="status" class="project-status"></p><ol id="items"></ol>
+        <a class="project-link" id="more" href="https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/pulls">查看仓库完整列表 ↗</a>
+      </section>
+      <div class="project-tools">
+        <section class="project-panel" aria-labelledby="cards-title">
+          <p class="eyebrow">GAME BALANCE</p><h2 id="cards-title">众生牌录 · 灵卡调校</h2>
+          <p>在图鉴中选择灵卡，试调灵力消耗、目标或效果，对比修改前后的差异，再提交小组试玩和验收。</p>
+          <a class="primary action" href="/app/modules/cards/#collection">打开灵卡图鉴 ↗</a>
+        </section>
+        <section class="project-panel" aria-labelledby="river-title">
+          <p class="eyebrow">RIVERLANDS</p><h2 id="river-title">河陆 · 物品配置</h2>
+          <p>导入项目物品表，修改名称、堆叠上限或新增物品。下载候选副本后交给测试组验证。</p>
+          <label class="project-file">导入物品表 <span>river_journal_items.json</span><input id="catalog" type="file" accept=".json"></label>
+          <form id="edit" hidden>
+            <label class="project-wide">物品<select id="item"></select></label>
+            <label class="project-wide">名称<input required maxlength="80" id="name"></label>
+            <label>物品编号<input required id="key" pattern="[a-z][a-z0-9_]{0,63}" title="以小写英文开头，可用小写英文、数字和下划线"></label>
+            <label>每格最多存放<input required id="limit" type="number" min="1" max="1000000" step="1"></label>
+            <button class="primary project-wide" type="submit">加入本次修改</button>
+          </form>
+          <p role="status" id="catalog-status" class="project-status"></p>
+          <pre id="diff"></pre>
+          <a class="outline action" hidden id="download" download="river_journal_items.candidate.json">下载测试副本</a>
+          <p class="project-caption">文件在浏览器本地处理。新增物品的获取方式需另行配置。</p>
+        </section>
+      </div>
+    </div>
+    <footer>众生之门 · 共创工作台 <span>项目配置与正式游戏数据分开管理</span></footer>
+  </main>
+  <script type="module" src="project.mjs?v=20261212-workspace"></script>
+</body>
+</html>

@@ -84,6 +84,11 @@ async function assertDialogCentered(page, vp, label) {
     browser = await chromium.launch(launchOpts);
 
     for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      const editable = vp.width === 390;
+      const writes = [];
+      let snapshot = { revision: 17, updatedAt: null, overrides: {
+        claw: { cost: 1, effect: { damage: 11 }, exhaust: false, target: 'single', condition: 'none' },
+      }, editable, ...(editable ? { token: 'local-test-token' } : {}) };
       const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block', locale: 'zh-CN' });
       await ctx.addInitScript((origin) => {
         if (location.origin === origin) sessionStorage.setItem('zszm.enteredThisTab', '1');
@@ -96,7 +101,18 @@ async function assertDialogCentered(page, vp, label) {
           return route.fulfill({ json: { logged_in: true, user_id: 'test-cards', kind: 'local', nickname: '测试旅人' } });
         }
         if (url.pathname === '/api/card-balance') {
-          return route.fulfill({ json: { revision: 0, updatedAt: null, overrides: {}, editable: true } });
+          return route.fulfill({ json: snapshot });
+        }
+        if (url.pathname.startsWith('/api/card-balance/cards/')) {
+          const body = req.postDataJSON();
+          writes.push({ path: url.pathname, method: req.method(), token: req.headers()['x-card-admin-token'], body });
+          snapshot = { ...snapshot, revision: snapshot.revision + 1, overrides: body.value ? { claw: body.value } : {} };
+          return route.fulfill({ json: snapshot });
+        }
+        if (url.pathname.startsWith('/art-orders/')) {
+          const file = url.pathname.slice('/art-orders/'.length) || 'index.html';
+          if (!['index.html','config.js','app.js','style.css'].includes(file)) return route.abort();
+          return route.fulfill({ path: path.join(root, 'apps/art-orders', file) });
         }
         if (url.pathname === '/api/gate/identity') {
           const identity = { schema_version: 1, id: 'main', display_name: '测试旅人', species_name: '测试灵体', avatar_frame_id: 'default' };
@@ -114,11 +130,59 @@ async function assertDialogCentered(page, vp, label) {
       if (await navCollection.isVisible().catch(() => false)) {
         await navCollection.click();
       }
-      await page.locator('.collection-grid .collection-entry button, .collection-grid .spirit-card').first().click();
-      await page.locator('dialog.game-modal.card-editor[open]').waitFor();
+      const openClaw = () => page.locator('.collection-grid .spirit-card', { hasText: '利爪' }).first().click();
+      await page.getByText('数值配置已连接 · 版本 17', { exact: false }).waitFor({ state: 'attached' });
+      await openClaw();
+      const editor = page.locator('dialog.game-modal.card-editor[open]');
+      await editor.waitFor();
       await assertDialogCentered(page, vp, 'CardEditor');
-      await page.locator('dialog.game-modal.card-editor button[aria-label="关闭数值管理"]').click();
-      await page.locator('dialog.game-modal.card-editor[open]').waitFor({ state: 'detached' });
+      const damage = editor.getByRole('spinbutton', { name: '伤害', exact: true });
+      assert.equal(await damage.inputValue(), '11');
+      if (editable) {
+        assert.equal(await editor.getByRole('button', { name: '生成工单草案' }).count(), 0);
+        await damage.fill('13');
+        await editor.getByRole('button', { name: '保存数值' }).click();
+        await editor.waitFor({ state: 'detached' });
+        assert.equal(writes[0].body.value.effect.damage, 13);
+        await openClaw();
+        await editor.getByRole('button', { name: '恢复默认并保存' }).click();
+        await editor.waitFor({ state: 'detached' });
+        assert.deepEqual(writes.map(({ path, method, token, body }) => [path, method, token, body.revision]), [
+          ['/api/card-balance/cards/claw', 'PUT', 'local-test-token', 17],
+          ['/api/card-balance/cards/claw', 'PUT', 'local-test-token', 18],
+        ]);
+        assert.equal(writes[1].body.value, null);
+      } else {
+        const generate = editor.getByRole('button', { name: '生成工单草案' });
+        assert.equal(await generate.isDisabled(), true);
+        assert.equal(await editor.getByRole('button', { name: '保存数值' }).count(), 0);
+        assert.equal(await editor.getByRole('button', { name: '恢复默认并保存' }).count(), 0);
+        await damage.fill('1000');
+        assert.equal(await generate.isDisabled(), true);
+        await damage.fill('13');
+        await editor.getByLabel('效果预览').getByText('伤害 13。').waitFor();
+        await editor.locator('form').dispatchEvent('submit');
+        await generate.click();
+        const link = editor.getByRole('link', { name: '在工单页面打开草案' });
+        const popup = page.waitForEvent('popup');
+        await link.click();
+        const draftPage = await popup;
+        await draftPage.locator('#list').getByText(/灵卡调参建议.*利爪/).waitFor();
+        assert.match(await draftPage.locator('#list').innerText(), /伤害：11 → 13/);
+        const destination = new URL(draftPage.url());
+        assert.equal(destination.origin, base);
+        assert.equal(destination.pathname, '/art-orders/');
+        const draft = new URLSearchParams(destination.hash.slice(1));
+        assert.equal(draft.get('title'), '灵卡调参建议 · 利爪（claw）');
+        assert.match(draft.get('acceptance'), /当前数值配置修订：17[\s\S]+伤害：11 → 13[\s\S]+验收标准/);
+        await draftPage.close();
+        await damage.fill('11');
+        assert.equal(await generate.isDisabled(), true);
+        assert.equal(await link.count(), 0);
+        assert.equal(writes.length, 0);
+        await editor.getByRole('button', { name: '关闭数值管理' }).click();
+        await editor.waitFor({ state: 'detached' });
+      }
 
       const helpBtn = page.locator('button[aria-label="玩法说明"]');
       if (await helpBtn.isVisible()) {
@@ -129,7 +193,7 @@ async function assertDialogCentered(page, vp, label) {
       await ctx.close();
     }
 
-    console.log('PASS game-modal-center (1440x900 & 390x844: CardEditor + HelpModal centered)');
+    console.log('PASS game-modal-center (modal layout, remote proposal handoff, local save and reset)');
   } finally {
     await browser?.close();
     server.close();

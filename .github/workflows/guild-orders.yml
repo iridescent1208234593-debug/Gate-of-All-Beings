@@ -1,0 +1,24 @@
+name: Guild orders candidate
+on:
+  push:
+    paths: ['apps/art-orders/**', '.github/workflows/guild-orders.yml']
+  pull_request:
+    paths: ['apps/art-orders/**', '.github/workflows/guild-orders.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install isolated PostgreSQL test runtime
+        run: npm install --prefix "$RUNNER_TEMP/guild-db" --ignore-scripts --no-audit --no-fund --save-exact @electric-sql/pglite@0.6.3
+      - name: Run work order regressions
+        run: |
+          export PGLITE_PATH="$RUNNER_TEMP/guild-db/node_modules/@electric-sql/pglite"
+          node --test apps/art-orders/tests/project-activity.test.mjs apps/art-orders/tests/account-links.test.cjs apps/art-orders/tests/collaboration-orders.test.cjs apps/art-orders/tests/group-order-lifecycle.test.cjs apps/art-orders/tests/airscript-collaboration.test.cjs apps/art-orders/tests/frontend-filters.test.mjs apps/art-orders/supabase/ops/test_guild_bridge_candidate.cjs
+      - name: Test typed chat and readable messages
+        run: python -B -m unittest discover -s apps/art-orders/supabase/ops -p 'test_guild_chat*.py' -v

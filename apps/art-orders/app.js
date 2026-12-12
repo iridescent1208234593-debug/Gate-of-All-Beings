@@ -186,11 +186,21 @@ const labels = {
   done: "已完成",
   imported: "原表登记",
 };
+// The link carries a proposed draft. Only the ordinary form submission creates an order.
+function incomingOrderDraft() {
+  const fragment = window.location?.hash || "";
+  if (!fragment.startsWith("#title=") || fragment.length > 64000) return null;
+  const fields = new URLSearchParams(fragment.slice(1));
+  const title = fields.get("title") || "", acceptance = fields.get("acceptance") || "";
+  return title.trim() && title.length <= 160 && acceptance.trim() && acceptance.length <= 4000
+    ? { title, acceptance } : null;
+}
+let incomingDraft = incomingOrderDraft();
 let cfg = window.GUILD_CONFIG,
   client,
   user,
   profile,
-  view = "board",
+  view = incomingDraft || window.location?.hash === "#collaboration" ? "collaboration" : "board",
   filter = "all",
   query = "",
   data = { tasks: [], profiles: [], submissions: [], awards: [] },
@@ -379,18 +389,21 @@ async function renderCollaboration() {
   const summary = $("#import-summary");
   if (summary) summary.innerHTML = "";
   if (demo) {
-    list.textContent = "连接独立的共创工单环境后，可查看组别、工单和交接。";
+    list.textContent = incomingDraft
+      ? "待提交的工单草稿（本地预览）\n" + incomingDraft.title + "\n" + incomingDraft.acceptance + "\n连接候选工单服务后可选择发起组并保存。"
+      : "连接独立的共创工单环境后，可查看组别、工单和交接。";
     return;
   }
   const viewer = user?.id;
   const request = Symbol();
   renderCollaboration.request = request;
   list.textContent = "正在读取共创工单…";
-  const [groups, orders, memberships, routes, roster] = await Promise.all(
-    ["groups", "work_orders", "group_members", "handoff_templates", "roster_review"]
-      .map((table) => client.from("guild_" + table).select("*").order(
+  const [groups, orders, memberships, routes, roster, templates, history] = await Promise.all(
+    ["groups", "work_orders", "group_members", "handoff_templates", "roster_review", "group_order_templates", "group_order_events"]
+      .map((table) => client.from("guild_" + table).select(table === "group_order_events"
+        ? "order_id,revision,action,actor,note,progress,status,created_at" : "*").order(
         ({ groups: "name", work_orders: "id", group_members: "group_name",
-           handoff_templates: "id", roster_review: "roster_id" })[table]
+           handoff_templates: "id", roster_review: "roster_id", group_order_templates: "title", group_order_events: "revision" })[table]
       ))
   );
   if (renderCollaboration.request !== request || viewer !== user?.id || view !== "collaboration") return;
@@ -398,12 +411,40 @@ async function renderCollaboration() {
     list.textContent = "共创工单暂不可用。";
     return;
   }
+  const optionalTables = [templates, history];
+  const currentWorkflow = optionalTables.every((result) => !result.error);
+  if (optionalTables.some(({ error }) => error && !["42P01", "PGRST205", "42501"].includes(error.code))) {
+    list.textContent = "共创工单权限或数据服务异常，请重新登录后重试。";
+    return;
+  }
   const admin = profile?.active && profile.role === "admin";
   const lead = (group) => memberships.data.some(
     (member) => member.guild_user_id === viewer && member.group_name === group && member.is_lead
   );
+  const ownGroups = new Set(memberships.data.filter((member) => member.guild_user_id === viewer)
+    .map((member) => member.group_name));
+  const memberGroups = groups.data.filter((group) => ownGroups.has(group.name));
+  if (renderCollaboration.viewer !== viewer) {
+    renderCollaboration.pane = "";
+    renderCollaboration.draft = null;
+    renderCollaboration.viewer = viewer;
+  }
+  const pane = renderCollaboration.pane || "";
+  const visibleOrders = orders.data.filter((order) => !pane ||
+    order.source_group === pane || order.target_group === pane);
+  const managed = (order) => order.created_by != null;
   const labels = { draft: "草稿", ready: "待接收", active: "制作中", review: "待验收", done: "已验收" };
   const actions = (order) => {
+    if (managed(order)) {
+      if (!currentWorkflow) return [];
+      if (order.status === "draft" && lead(order.source_group)) return [["publish", "发布"]];
+      if (order.status === "ready" && ownGroups.has(order.target_group)) return [["claim", "认领"]];
+      if (order.status === "active" && order.assignee === viewer && ownGroups.has(order.target_group))
+        return [["progress", "汇报进度"], ["submit", "提交验收"]];
+      if (order.status === "review" && lead(order.source_group) && order.assignee !== viewer)
+        return [["accept", "通过"], ["return", "退回"]];
+      return [];
+    }
     if (order.status === "draft" && admin) return [["ready", "发布"]];
     if (order.status === "ready" && lead(order.target_group)) return [["active", "接收"]];
     if (order.status === "active" && lead(order.target_group)) return [["review", "提交验收"]];
@@ -412,8 +453,41 @@ async function renderCollaboration() {
   };
   const options = ['<option value="">待确认</option>', ...groups.data.map((group) =>
     `<option value="${esc(group.name)}">${esc(group.name)}</option>`)].join("");
+  const groupOptions = (entries) => entries.map((group) =>
+    `<option value="${esc(group.name)}">${esc(group.name)}</option>`).join("");
+  const dueLabel = (order) => {
+    if (!order.due_at) return "";
+    const date = new Date(order.due_at);
+    const remaining = date.getTime() - Date.now();
+    const flag = order.status === "done" ? "" : remaining < 0 ? " · 已逾期"
+      : remaining <= 86400000 ? " · 24 小时内到期" : "";
+    return " · 截止 " + esc(date.toLocaleString("zh-CN")) + flag;
+  };
+  const eventsByOrder = new Map();
+  for (const entry of history.data || []) {
+    if (!eventsByOrder.has(entry.order_id)) eventsByOrder.set(entry.order_id, []);
+    eventsByOrder.get(entry.order_id).push(entry);
+  }
+  const eventLabels = { create: "创建", publish: "发布", claim: "认领", progress: "进度",
+    submit: "交付", accept: "验收", return: "退回" };
   list.innerHTML = `
+    <div class="group-filter"><label>小组视图<select id="collaboration-group">
+      <option value="">所有可见工单</option>${groupOptions(groups.data.filter((group) => admin || ownGroups.has(group.name)))}
+    </select></label><span class="group-filter-count">${visibleOrders.length} 份可见工单</span></div>
+    ${incomingDraft && !(currentWorkflow && memberGroups.length) ? '<p>草稿仍在本页链接中。请使用已加入发起组的候选账号，并确认全组工单服务已启用。</p>' : ""}
+    ${currentWorkflow && memberGroups.length ? `<form id="collaboration-create">
+      <h3>新建工单</h3>
+      <label>标题<input name="title" required maxlength="160"></label>
+      <label>发起组<select name="source" required>${groupOptions(memberGroups)}</select></label>
+      <label>承接组<select name="target" required>${groupOptions(groups.data)}</select></label>
+      <label>交付模板<select name="template"></select></label>
+      <p id="collaboration-template" role="status"></p>
+      <label>截止时间（本机时区）<input name="due" type="datetime-local"></label>
+      <label>验收标准<textarea name="acceptance" maxlength="4000" placeholder="留空时沿用选定模板的验收标准"></textarea></label>
+      <button class="primary" type="submit">保存草稿</button>
+    </form>` : ""}
     ${admin ? `<form id="collaboration-edit">
+      <h3>旧版交接草稿</h3>
       <label>标题<input name="title" required></label>
       <label>发起组<select name="source">${options}</select></label>
       <label>制作组<select name="target">${options}</select></label>
@@ -422,13 +496,21 @@ async function renderCollaboration() {
     </form>` : ""}
     <div id="collaboration-feedback" role="status"></div>
     <h3>工单</h3>
-    ${orders.data.map((order) => `<article class="notice">
-      <strong>${esc(order.title)}</strong> · ${labels[order.status]}
-      <p>${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
-      <p>${esc(order.acceptance)}</p>
+    ${visibleOrders.map((order) => `<article class="group-order-card">
+      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${labels[order.status] || "未知状态"}</span></div>
+      ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
+      <p class="group-order-route">${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
+      <p class="group-order-acceptance">${esc(order.acceptance)}</p>
+      ${managed(order) ? `<div class="group-progress"><progress max="100" value="${Math.max(0, Math.min(100, Number(order.progress) || 0))}" aria-label="工单进度"></progress><p>进度 ${Number(order.progress) || 0}% ·
+        ${order.assignee ? (order.assignee === viewer ? "由我认领" : "已认领") : "待认领"}
+        ${dueLabel(order)}</p></div>` : ""}
+      ${eventsByOrder.has(order.id) ? `<details><summary>操作记录</summary><ul>
+        ${eventsByOrder.get(order.id).map((entry) => `<li>${esc(eventLabels[entry.action] || entry.action)}
+          ${entry.note ? " · " + esc(entry.note) : ""} · ${esc(new Date(entry.created_at).toLocaleString("zh-CN"))}</li>`).join("")}
+      </ul></details>` : ""}
       ${order.deliverable ? `<p>交付内容　${esc(order.deliverable)}</p>` : ""}
       ${order.review_note ? `<p>验收意见　${esc(order.review_note)}</p>` : ""}
-      ${admin && order.status === "draft" ? `<button class="outline" data-edit-order="${order.id}">编辑</button>` : ""}
+      ${admin && !managed(order) && order.status === "draft" ? `<button class="outline" data-edit-order="${order.id}">编辑</button>` : ""}
       ${actions(order).map(([status, label]) =>
         `<button class="outline" data-order="${order.id}" data-status="${status}">${label}</button>`).join("")}
     </article>`).join("") || "<p>暂无可查看的共创工单。</p>"}
@@ -441,12 +523,34 @@ async function renderCollaboration() {
     ${admin ? `<details><summary>成员核实（${roster.data.length}）</summary><ul>
       ${roster.data.map((member) => `<li>${esc(member.display_name)} · ${esc(member.suggested_group)} · ${esc(member.verification)}</li>`).join("")}
     </ul></details>` : ""}`;
-  count.textContent = `${orders.data.length} 份工单`;
+  count.textContent = `${visibleOrders.length} 份工单`;
+  const filterGroup = $("#collaboration-group");
+  if ([...filterGroup.options].some((option) => option.value === pane)) filterGroup.value = pane;
+  filterGroup.onchange = () => {
+    renderCollaboration.pane = filterGroup.value;
+    void renderCollaboration();
+  };
+
+  function requestFor(button, fields) {
+    const key = JSON.stringify(fields);
+    if (button.dataset.requestKey !== key) {
+      button.dataset.requestKey = key;
+      button.dataset.requestId = crypto.randomUUID();
+    }
+    return { ...fields, p_request: button.dataset.requestId };
+  }
   async function mutate(button, procedure, args) {
     button.disabled = true;
     try {
       const { error: failure } = await client.rpc(procedure, args);
       if (failure) throw failure;
+      if (procedure === "guild_create_group_order" && viewer === user?.id) {
+        renderCollaboration.draft = null;
+        if (incomingDraft) {
+          incomingDraft = null;
+          window.history.replaceState(null, "", "#collaboration");
+        }
+      }
       if (view === "collaboration" && viewer === user?.id) await renderCollaboration();
     } catch (failure) {
       if (view === "collaboration" && viewer === user?.id && renderCollaboration.request === request) {
@@ -455,6 +559,50 @@ async function renderCollaboration() {
     } finally {
       button.disabled = false;
     }
+  }
+  const create = $("#collaboration-create");
+  if (create) {
+    const draft = renderCollaboration.draft || incomingDraft;
+    if (draft) {
+      create.elements.title.value = draft.title;
+      create.elements.acceptance.value = draft.acceptance;
+      if (draft.source) create.elements.source.value = draft.source;
+      if (draft.target) create.elements.target.value = draft.target;
+      create.elements.due.value = draft.due || "";
+    }
+    const select = create.elements.template;
+    function showTemplate() {
+      const template = templates.data.find(({ id }) => id === select.value);
+      $("#collaboration-template").textContent = template ?
+        `交付内容 ${template.deliverable} · 验收标准 ${template.acceptance}` : "";
+    }
+    function showTemplates() {
+      select.innerHTML = '<option value="">自定义</option>' + templates.data
+        .filter((template) => template.group_name === create.elements.source.value)
+        .map((template) => `<option value="${esc(template.id)}">${esc(template.title)}</option>`).join("");
+      showTemplate();
+    }
+    create.elements.source.onchange = showTemplates;
+    select.onchange = showTemplate;
+    showTemplates();
+    if (draft?.template) {
+      select.value = draft.template;
+      showTemplate();
+    }
+    create.oninput = create.onchange = () => {
+      renderCollaboration.draft = Object.fromEntries(new FormData(create));
+    };
+    create.onsubmit = (event) => {
+      event.preventDefault();
+      const fields = new FormData(create);
+      const due = fields.get("due");
+      const args = {
+        p_title: fields.get("title"), p_source: fields.get("source"), p_target: fields.get("target"),
+        p_template: fields.get("template") || null, p_due: due ? new Date(due).toISOString() : null,
+        p_acceptance: fields.get("acceptance"),
+      };
+      void mutate(event.submitter, "guild_create_group_order", requestFor(event.submitter, args));
+    };
   }
   const form = $("#collaboration-edit");
   if (form) {
@@ -483,6 +631,21 @@ async function renderCollaboration() {
     button.onclick = () => {
       const status = button.dataset.status;
       const order = orders.data.find((item) => String(item.id) === button.dataset.order);
+      if (managed(order)) {
+        const prompts = { submit: "填写成果链接、版本或交付说明", return: "填写退回原因",
+          progress: "填写本次进度说明" };
+        const note = prompts[status] ? window.prompt(prompts[status]) : "";
+        if (note === null) return;
+        const percent = status === "progress" ? window.prompt("填写 0 到 100 的整数进度", order.progress) : null;
+        if (status === "progress" && (percent === null || !/^\d{1,3}$/.test(percent) || Number(percent) > 100)) {
+          if (percent !== null) $("#collaboration-feedback").textContent = "请输入 0 到 100 的整数。";
+          return;
+        }
+        const args = { p_id: order.id, p_revision: order.revision, p_action: status, p_note: note,
+          p_progress: percent === null ? null : Number(percent) };
+        void mutate(button, "guild_move_group_order", requestFor(button, args));
+        return;
+      }
       const question = status === "review" ? "填写成果链接、版本或交付说明"
         : order.status === "review" && status === "active" ? "填写退回原因" : "";
       const note = question ? window.prompt(question) : "";
@@ -495,6 +658,7 @@ async function renderCollaboration() {
 }
 
 function render() {
+  document.body.classList.toggle("group-view", view === "collaboration");
   renderInbox();
   profile = data.profiles.find((p) => p.id === user?.id);
   if (!demo && !user && view === "mine") view = "board";
@@ -502,7 +666,9 @@ function render() {
   $("#account").textContent = user
     ? "○　" + (profile?.name || "等待入馆")
     : "○　登录会馆";
-  $("#notice").textContent = demo
+  $("#notice").textContent = view === "collaboration"
+    ? demo ? "演示环境 · 仅预览工单草稿" : user ? "成员可提交草稿，发起组负责人确认后发布。" : "请登录会馆，使用已加入小组的账号。"
+    : demo
     ? "演示会馆 · 当前使用示例任务，本机保存；可切换画师 / 负责人体验流程。"
     : user && !profile?.active
       ? accessMessage()
@@ -568,7 +734,7 @@ function render() {
     rank: "每一笔，都算数。",
   }[view];
   $("#section-label").textContent =
-    view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
+    view === "collaboration" ? "GUILD WORKSPACE" : view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
   $("#toolbar").hidden = ["rank", "admin", "gallery", "collaboration"].includes(view);
   if (view === "collaboration" && (demo || user)) {
     void renderCollaboration();

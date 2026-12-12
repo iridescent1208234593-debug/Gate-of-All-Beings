@@ -19,7 +19,8 @@ const ctx = vm.createContext({ renderInbox() {}, document, window: { GUILD_CONFI
 vm.runInContext(source + `
 globalThis.__t = {
   set(v) { ({ user, profile, view, filter, data } = v); accessLoad = v.accessLoad || "ready"; adminFilter = v.adminFilter || "submitted"; },
-  submissionFileType, workTile, submissionAccessHint, belongsToMe, render, matchesTaskFilter, taskLabel, syncBadge, sourceState, canDeleteTask, canUnpublish, importDetail, artistBindHTML,
+  submissionFileType, workTile, submissionAccessHint, belongsToMe, render, renderCollaboration,
+  setClient(candidate) { client = candidate; }, matchesTaskFilter, taskLabel, syncBadge, sourceState, canDeleteTask, canUnpublish, importDetail, artistBindHTML,
 };`, ctx);
 const T = ctx.__t;
 
@@ -289,3 +290,32 @@ await vm.runInContext('makeArtworkPreview({})', ctx);
 assert.deepEqual(draws, ['image']);
 document.createElement = originalCreateElement;
 console.log('PASS: other-member tile contains only preview path; low-res scaling never enlarges originals');
+
+// The group work order view uses the real rendering and keeps legacy actions separate.
+T.set({ user: { id: "producer" }, profile: { role: "artist", active: false }, view: "collaboration",
+  filter: "all", data: base });
+const groupTables = {
+  guild_groups: [{ name: "台词", organization_status: "已确认" }, { name: "配音", organization_status: "已确认" }],
+  guild_work_orders: [{ id: 1, title: "<group-order>", source_group: "台词", target_group: "配音",
+    created_by: "lead", status: "ready", progress: 0, due_at: "2000-01-03T00:00:00Z" },
+  { id: 2, title: "旧交接", status: "ready", source_group: "台词", target_group: "配音", created_by: null }],
+  guild_group_members: [{ guild_user_id: "producer", group_name: "配音", is_lead: false }],
+  guild_handoff_templates: [], guild_roster_review: [], guild_group_order_templates: [],
+  guild_group_order_events: [{ order_id: 1, revision: 1, action: "publish", note: "<note>",
+    created_at: "2000-01-01T00:00:00Z" }],
+};
+el("#collaboration-group").options = [{ value: "" }, { value: "配音" }];
+els.set("#collaboration-edit", null);
+els.set("#collaboration-create", null);
+let eventColumns;
+T.setClient({ from(table) { return { select(columns) {
+  if (table === "guild_group_order_events") eventColumns = columns;
+  return { async order() { return { data: groupTables[table], error: null }; } };
+} }; } });
+await T.renderCollaboration();
+assert.match(el("#list").innerHTML, /data-order="1" data-status="claim"/);
+assert.doesNotMatch(el("#list").innerHTML, /data-order="2"/);
+assert.doesNotMatch(el("#list").innerHTML, /<group-order>|<note>/);
+assert.match(el("#list").innerHTML, /已逾期/);
+assert.equal(eventColumns, "order_id,revision,action,actor,note,progress,status,created_at");
+console.log("PASS: ordinary member claims group work, legacy actions stay scoped, and audit rendering escapes text");
