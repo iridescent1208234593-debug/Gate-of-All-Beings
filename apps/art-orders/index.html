@@ -6,22 +6,24 @@
     <meta name="theme-color" content="#304b41" />
     <title>西木会馆 · 共创工单</title>
     <link rel="stylesheet" href="assets/fonts/fonts.css?v=1" />
-    <link rel="stylesheet" href="style.css?v=20261212-workspace" />
+    <link rel="stylesheet" href="style.css?v=20261212-group-directory" />
   </head>
-  <body>
+  <body class="group-view">
     <aside class="sidebar">
-      <a class="brand" href="#board"
-        ><span class="seal">绘</span
+      <a class="brand" href="#collaboration"
+        ><span class="seal">协</span
         ><span>西木会馆<small>众生之门 · 共创工单</small></span></a
       >
       <div class="nav-label">手记 / WORKSPACE</div>
       <nav>
-        <button data-view="board" class="active">
-          ◈　任务公告栏 <span>01</span></button
-        ><button data-view="mine">✎　我的画桌 <span>02</span></button
-        ><button data-view="gallery">❀　稿件展示 <span>03</span></button
-        ><button data-view="rank">✧　贡献芳名录 <span>04</span></button>
-        <button data-view="collaboration">全组工单</button>
+        <button data-view="collaboration" class="active">◈　全部工单</button>
+        <button data-view="personal">✎　我的共创工单</button>
+        <details class="legacy-nav"><summary>美术历史工作区</summary>
+        <button data-view="board">美术任务与历史卡牌</button>
+        <button data-view="mine">我的美术任务</button>
+        <button data-view="gallery">美术稿件展示</button>
+        <button data-view="rank">美术贡献记录</button>
+        </details>
         <a class="repo-link" href="project.html">项目动态与游戏调校 ↗</a>
       </nav>
       <div class="sidebar-note">
@@ -43,9 +45,9 @@
     </aside>
     <main>
       <header>
-        <span>共创组 <i>/</i> <b id="crumb">任务公告栏</b></span>
+        <span>共创组 <i>/</i> <b id="crumb">共创工单</b></span>
         <div>
-          <span id="connection" role="status">本地演示</span
+          <span id="connection" role="status">工单服务状态</span
           ><button id="refresh" title="刷新数据" aria-label="刷新数据">↻</button
           ><button id="settings" aria-label="连接设置">⚙</button>
         </div>
@@ -120,8 +122,8 @@
       <section class="content">
         <div class="section-head">
           <div>
-            <p class="eyebrow" id="section-label">TAKE A LITTLE QUEST</p>
-            <h2 id="section-title">今天，想画点什么？</h2>
+            <p class="eyebrow" id="section-label">GUILD WORKSPACE</p>
+            <h2 id="section-title">全部共创工单</h2>
           </div>
           <span id="count"></span>
         </div>
@@ -164,7 +166,7 @@
         </div>
       </section>
       <footer>
-        众生之门 · 非商业同人协作 <span>小画师们！辛苦啦！！</span>
+        众生之门 · 非商业同人协作 <span>各组共创者，辛苦了！</span>
       </footer>
     </main>
     <dialog id="dialog">
@@ -176,6 +178,6 @@
     </dialog>
     <div id="toast" role="status" hidden></div>
     <script src="config.js"></script>
-    <script type="module" src="app.js?v=20261212-workspace"></script>
+    <script type="module" src="app.js?v=20261212-group-directory"></script>
   </body>
 </html>
