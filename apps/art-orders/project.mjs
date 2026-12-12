@@ -5,6 +5,8 @@ const paths = { pulls: "pulls?state=all&sort=updated", issues: "issues?state=all
 const lists = { pulls: "/pulls?q=is%3Apr", issues: "/issues?q=is%3Aissue", releases: "/releases", commits: "/commits/master/" };
 const prefixes = { fix:"修复",feat:"新增",docs:"文档",chore:"维护",test:"测试",refactor:"整理",ci:"自动检查",style:"样式",build:"构建",perf:"性能优化" };
 function readable(title) {
+  const merged = /^Merge pull request #(\d+) from /.exec(title);
+  if (merged) return "合入第 " + merged[1] + " 号改动提案";
   return title.replace(/^([a-z]+)(?:\(([^)]+)\))?!?:\s*/i, (raw, type, area) =>
     prefixes[type] ? prefixes[type] + (area ? "（" + area + "）" : "") + " · " : raw);
 }

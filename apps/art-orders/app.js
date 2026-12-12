@@ -426,6 +426,7 @@ async function renderCollaboration() {
   const memberGroups = groups.data.filter((group) => ownGroups.has(group.name));
   if (renderCollaboration.viewer !== viewer) {
     renderCollaboration.pane = "";
+    renderCollaboration.draft = null;
     renderCollaboration.viewer = viewer;
   }
   const pane = renderCollaboration.pane || "";
@@ -497,6 +498,7 @@ async function renderCollaboration() {
     <h3>工单</h3>
     ${visibleOrders.map((order) => `<article class="notice">
       <strong>${esc(order.title)}</strong> · ${labels[order.status]}
+      ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
       <p>${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
       <p>${esc(order.acceptance)}</p>
       ${managed(order) ? `<p>进度 ${Number(order.progress) || 0}% ·
@@ -542,9 +544,12 @@ async function renderCollaboration() {
     try {
       const { error: failure } = await client.rpc(procedure, args);
       if (failure) throw failure;
-      if (procedure === "guild_create_group_order" && incomingDraft) {
-        incomingDraft = null;
-        window.history.replaceState(null, "", "#collaboration");
+      if (procedure === "guild_create_group_order" && viewer === user?.id) {
+        renderCollaboration.draft = null;
+        if (incomingDraft) {
+          incomingDraft = null;
+          window.history.replaceState(null, "", "#collaboration");
+        }
       }
       if (view === "collaboration" && viewer === user?.id) await renderCollaboration();
     } catch (failure) {
@@ -557,9 +562,13 @@ async function renderCollaboration() {
   }
   const create = $("#collaboration-create");
   if (create) {
-    if (incomingDraft) {
-      create.elements.title.value = incomingDraft.title;
-      create.elements.acceptance.value = incomingDraft.acceptance;
+    const draft = renderCollaboration.draft || incomingDraft;
+    if (draft) {
+      create.elements.title.value = draft.title;
+      create.elements.acceptance.value = draft.acceptance;
+      if (draft.source) create.elements.source.value = draft.source;
+      if (draft.target) create.elements.target.value = draft.target;
+      create.elements.due.value = draft.due || "";
     }
     const select = create.elements.template;
     function showTemplate() {
@@ -576,6 +585,13 @@ async function renderCollaboration() {
     create.elements.source.onchange = showTemplates;
     select.onchange = showTemplate;
     showTemplates();
+    if (draft?.template) {
+      select.value = draft.template;
+      showTemplate();
+    }
+    create.oninput = create.onchange = () => {
+      renderCollaboration.draft = Object.fromEntries(new FormData(create));
+    };
     create.onsubmit = (event) => {
       event.preventDefault();
       const fields = new FormData(create);
