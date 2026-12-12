@@ -32,6 +32,8 @@ jobs:
   regression:
     # A distinct name keeps the merge result's check apart from the head branch's push run.
     name: ${{ github.event_name == 'pull_request' && 'merge-gate' || 'regression' }}
+    outputs:
+      aeon_selected: ${{ steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.groups, 'aeon') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Every build and test step uses disposable storage; CI never sees production data.
@@ -245,6 +247,19 @@ jobs:
             ${{ runner.temp }}/regression-report.json
             ${{ runner.temp }}/change-scope.json
           if-no-files-found: ignore
+
+  # Preserve the existing automatic AEON check name without running its tests twice.
+  aeon-status:
+    name: aeon regression suite
+    needs: regression
+    if: always() && !cancelled() && needs.regression.outputs.aeon_selected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify the primary gate that owns AEON tests
+        env:
+          RESULT: ${{ needs.regression.result }}
+        run: test "$RESULT" = success
 
   # LAB depends on nothing the build job produces, so it runs in parallel instead of on the
   # critical path: the Godot engine download/import/client tests and a separate pytest venv.
