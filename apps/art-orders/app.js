@@ -3,7 +3,7 @@ let inboxRows = [], inboxOwner = null, inboxBusy = false, tourOpen = false;
 function renderInbox() {
   let b=document.querySelector('#inbox');
   if(!b){b=document.createElement('button');b.id='inbox';b.className='inbox-button';document.querySelector('header > div').prepend(b);b.onclick=()=>{if(!demo&&!user){account();document.querySelector('#dialog-title').textContent='登录后查看信箱';return;}openInbox();};}
-  b.hidden=false;const unread=inboxOwner===user?.id?inboxRows.filter(n=>!n.read_at).length:0;
+  b.hidden=workspaceView(view);const unread=inboxOwner===user?.id?inboxRows.filter(n=>!n.read_at).length:0;
   b.classList.toggle('has-unread',unread>0);b.setAttribute('aria-label',`通知，${unread}条未读`);
   b.innerHTML=`<span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span>${unread?`<i aria-hidden="true">${unread>9?'9+':unread}</i>`:''}`;
 }
@@ -12,7 +12,7 @@ async function refreshInbox(){
  const owner=user.id;const r=await client.from('guild_notifications').select('*').order('created_at',{ascending:false}).limit(100);
  if(owner!==user?.id||r.error)return;
  inboxRows=r.data||[];inboxOwner=owner;renderInbox();
- if(profile?.role==='artist'&&!profile.onboarding_done&&!tourOpen&&!document.querySelector('#dialog').open){tourOpen=true;showTour(0);}
+ if(!workspaceView(view)&&profile?.role==='artist'&&!profile.onboarding_done&&!tourOpen&&!document.querySelector('#dialog').open){tourOpen=true;showTour(0);}
 }
 // 信箱：邮件客户端式列表（置顶的本期奖励信 + 通知），点开进入阅读页，打开即标为已读。
 let inboxTab = "all";
@@ -195,12 +195,28 @@ function incomingOrderDraft() {
   return title.trim() && title.length <= 160 && acceptance.trim() && acceptance.length <= 4000
     ? { title, acceptance } : null;
 }
+const directoryPreview = ["策划组", "开发组", "美术组", "3D 建模组", "文案组", "配音组", "音效组", "运营组"];
+function readWorkRoute() {
+  const hash = window.location?.hash || "";
+  if (hash.startsWith("#group=")) return ["collaboration", new URLSearchParams(hash.slice(1)).get("group") || ""];
+  const old = hash.slice(1);
+  return [["personal", "board", "mine", "gallery", "rank"].includes(old) ? old : "collaboration", ""];
+}
+const groupRoute = (group) => group ? "#group=" + encodeURIComponent(group) : "#collaboration";
+const workspaceView = (page) => page === "collaboration" || page === "personal";
+function groupDirectory(groups, selected) {
+  return '<nav class="group-directory" aria-label="工单分组目录">' +
+    [['', '全部组别'], ...groups.map(({name}) => [name, name])].map(([value, label]) =>
+      '<a class="outline" href="' + groupRoute(value) + '"' +
+      (value === selected ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>').join("") + '</nav>';
+}
 let incomingDraft = incomingOrderDraft();
 let cfg = window.GUILD_CONFIG,
   client,
   user,
   profile,
-  view = incomingDraft || window.location?.hash === "#collaboration" ? "collaboration" : "board",
+  view = readWorkRoute()[0],
+  groupScope = readWorkRoute()[1],
   filter = "all",
   query = "",
   data = { tasks: [], profiles: [], submissions: [], awards: [] },
@@ -388,13 +404,28 @@ async function renderCollaboration() {
   count.textContent = "";
   const summary = $("#import-summary");
   if (summary) summary.innerHTML = "";
-  if (demo) {
-    list.textContent = incomingDraft
-      ? "待提交的工单草稿（本地预览）\n" + incomingDraft.title + "\n" + incomingDraft.acceptance + "\n连接候选工单服务后可选择发起组并保存。"
-      : "连接独立的共创工单环境后，可查看组别、工单和交接。";
+  const viewer = user?.id;
+  const page = view;
+  const personal = page === "personal";
+  if (demo || !viewer) {
+    const group = directoryPreview.includes(groupScope) ? groupScope : "";
+    const intro = personal ? "我的共创工单" : group ? group + "工单" : "按组查看工单";
+    list.innerHTML = groupDirectory(directoryPreview.map((name) => ({name})), group) +
+      '<section class="panel"><h3>' + esc(intro) + '</h3><p>' +
+      (demo ? '当前可浏览组别目录。历史与正式工单不在预览中展示；建单、认领和验收须连接正式服务。' :
+        '请登录会馆并使用已加入小组的账户。登录后只显示你有权限查看的工单。') + '</p>' +
+      (group === "美术组" ? '<p><a class="outline" href="https://aaabby-w.github.io/artist_ranking/">打开原美术工单与历史稿件 ↗</a></p>' : '') +
+      (!demo ? '<button id="group-login" class="primary">登录会馆</button>' : '') +
+      '</section>';
+    if (incomingDraft) {
+      const draft = document.createElement("p");
+      draft.className = "panel";
+      draft.textContent = "待提交的工单草稿（尚未保存）：" + incomingDraft.title + " · " + incomingDraft.acceptance;
+      list.append(draft);
+    }
+    if (!demo) $("#group-login").onclick = account;
     return;
   }
-  const viewer = user?.id;
   const request = Symbol();
   renderCollaboration.request = request;
   list.textContent = "正在读取共创工单…";
@@ -406,9 +437,9 @@ async function renderCollaboration() {
            handoff_templates: "id", roster_review: "roster_id", group_order_templates: "title", group_order_events: "revision" })[table]
       ))
   );
-  if (renderCollaboration.request !== request || viewer !== user?.id || view !== "collaboration") return;
+  if (renderCollaboration.request !== request || viewer !== user?.id || view !== page) return;
   if ([groups, orders, memberships, routes, roster].some((result) => result.error)) {
-    list.textContent = "共创工单暂不可用。";
+    list.innerHTML = groupDirectory(directoryPreview.map((name) => ({name})), groupScope) + '<p class="panel">正式工单服务暂不可用，未变更任何记录。可先使用原工作区。</p>';
     return;
   }
   const optionalTables = [templates, history];
@@ -425,15 +456,16 @@ async function renderCollaboration() {
     .map((member) => member.group_name));
   const memberGroups = groups.data.filter((group) => ownGroups.has(group.name));
   if (renderCollaboration.viewer !== viewer) {
-    renderCollaboration.pane = "";
     renderCollaboration.draft = null;
     renderCollaboration.viewer = viewer;
   }
-  const pane = renderCollaboration.pane || "";
-  const visibleOrders = orders.data.filter((order) => !pane ||
-    order.source_group === pane || order.target_group === pane);
+  const pane = groups.data.some(({name}) => name === groupScope) ? groupScope : "";
+  // The database limits visibility. A directory only narrows rows returned for this member.
+  const visibleOrders = orders.data.filter((order) =>
+    (!personal || [order.assignee, order.created_by].includes(viewer)) &&
+    (!pane || order.source_group === pane || order.target_group === pane));
   const managed = (order) => order.created_by != null;
-  const labels = { draft: "草稿", ready: "待接收", active: "制作中", review: "待验收", done: "已验收" };
+  const labels = { draft: "草稿", ready: "待认领 / 接收", active: "制作中", review: "待验收", done: "已验收" };
   const actions = (order) => {
     if (managed(order)) {
       if (!currentWorkflow) return [];
@@ -471,11 +503,12 @@ async function renderCollaboration() {
   const eventLabels = { create: "创建", publish: "发布", claim: "认领", progress: "进度",
     submit: "交付", accept: "验收", return: "退回" };
   list.innerHTML = `
-    <div class="group-filter"><label>小组视图<select id="collaboration-group">
-      <option value="">所有可见工单</option>${groupOptions(groups.data.filter((group) => admin || ownGroups.has(group.name)))}
-    </select></label><span class="group-filter-count">${visibleOrders.length} 份可见工单</span></div>
+    ${groupDirectory(groups.data, pane)}
+    <div class="group-filter"><strong>${esc(personal ? "我发起或认领的工单" : pane ? pane + "的发起与承接" : "全部可见工单")}</strong>
+      <span class="group-filter-count">${visibleOrders.length} 份可见工单</span></div>
+    ${pane === "美术组" ? '<p><button class="outline" data-view="board">美术任务与历史卡牌</button> <a class="outline" href="https://aaabby-w.github.io/artist_ranking/">原美术工单站 ↗</a></p>' : ""}
     ${incomingDraft && !(currentWorkflow && memberGroups.length) ? '<p>草稿仍在本页链接中。请使用已加入发起组的候选账号，并确认全组工单服务已启用。</p>' : ""}
-    ${currentWorkflow && memberGroups.length ? `<form id="collaboration-create">
+    ${currentWorkflow && memberGroups.length ? `<details id="new-group-order" ${incomingDraft || renderCollaboration.draft ? "open" : ""}><summary>＋ 新建工单</summary><form id="collaboration-create">
       <h3>新建工单</h3>
       <label>标题<input name="title" required maxlength="160"></label>
       <label>发起组<select name="source" required>${groupOptions(memberGroups)}</select></label>
@@ -485,19 +518,23 @@ async function renderCollaboration() {
       <label>截止时间（本机时区）<input name="due" type="datetime-local"></label>
       <label>验收标准<textarea name="acceptance" maxlength="4000" placeholder="留空时沿用选定模板的验收标准"></textarea></label>
       <button class="primary" type="submit">保存草稿</button>
-    </form>` : ""}
-    ${admin ? `<form id="collaboration-edit">
+    </form></details>` : ""}
+    ${admin ? `<details id="legacy-order-panel"><summary>兼容旧版交接记录（负责人）</summary><form id="collaboration-edit">
       <h3>旧版交接草稿</h3>
       <label>标题<input name="title" required></label>
       <label>发起组<select name="source">${options}</select></label>
       <label>制作组<select name="target">${options}</select></label>
       <label>验收条件<textarea name="acceptance"></textarea></label>
       <button class="primary" type="submit">保存草稿</button>
-    </form>` : ""}
+    </form></details>` : ""}
     <div id="collaboration-feedback" role="status"></div>
-    <h3>工单</h3>
-    ${visibleOrders.map((order) => `<article class="group-order-card">
-      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${labels[order.status] || "未知状态"}</span></div>
+    <div class="group-filter">
+      <label>工单状态<select id="group-order-status"><option value="">全部状态</option>${Object.entries(labels).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join("")}</select></label>
+      <label>查找工单<input id="group-order-search" type="search" placeholder="标题、组别或验收标准"></label>
+    </div>
+    <h3>工单</h3><p id="group-order-empty" hidden>没有符合条件的工单。</p>
+    ${visibleOrders.map((order) => `<article class="group-order-card" data-order-status="${esc(order.status)}">
+      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${managed(order) && order.status === "ready" ? "待认领" : labels[order.status] || "未知状态"}</span></div>
       ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
       <p class="group-order-route">${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
       <p class="group-order-acceptance">${esc(order.acceptance)}</p>
@@ -524,12 +561,23 @@ async function renderCollaboration() {
       ${roster.data.map((member) => `<li>${esc(member.display_name)} · ${esc(member.suggested_group)} · ${esc(member.verification)}</li>`).join("")}
     </ul></details>` : ""}`;
   count.textContent = `${visibleOrders.length} 份工单`;
-  const filterGroup = $("#collaboration-group");
-  if ([...filterGroup.options].some((option) => option.value === pane)) filterGroup.value = pane;
-  filterGroup.onchange = () => {
-    renderCollaboration.pane = filterGroup.value;
-    void renderCollaboration();
-  };
+  const statusInput = $("#group-order-status");
+  const searchInput = $("#group-order-search");
+  const empty = $("#group-order-empty");
+  function filterCards() {
+    const query = searchInput.value.trim().toLocaleLowerCase("zh-CN");
+    let found = 0;
+    for (const card of list.querySelectorAll(".group-order-card")) {
+      const searchable = [...card.querySelectorAll(".group-order-heading, .group-order-route, .group-order-acceptance")]
+        .map((part) => part.textContent).join(" ").toLocaleLowerCase("zh-CN");
+      card.hidden = !!((statusInput.value && card.dataset.orderStatus !== statusInput.value) ||
+        (query && !searchable.includes(query)));
+      if (!card.hidden) found++;
+    }
+    empty.hidden = found > 0 || visibleOrders.length === 0;
+    count.textContent = found + " 份工单";
+  }
+  statusInput.onchange = searchInput.oninput = filterCards;
 
   function requestFor(button, fields) {
     const key = JSON.stringify(fields);
@@ -551,9 +599,9 @@ async function renderCollaboration() {
           window.history.replaceState(null, "", "#collaboration");
         }
       }
-      if (view === "collaboration" && viewer === user?.id) await renderCollaboration();
+      if (view === page && viewer === user?.id) await renderCollaboration();
     } catch (failure) {
-      if (view === "collaboration" && viewer === user?.id && renderCollaboration.request === request) {
+      if (view === page && viewer === user?.id && renderCollaboration.request === request) {
         $("#collaboration-feedback").textContent = failure.message || "操作失败，请重试。";
       }
     } finally {
@@ -563,10 +611,12 @@ async function renderCollaboration() {
   const create = $("#collaboration-create");
   if (create) {
     const draft = renderCollaboration.draft || incomingDraft;
+    if (pane && ownGroups.has(pane)) create.elements.source.value = pane;
+    if (pane) create.elements.target.value = pane;
     if (draft) {
       create.elements.title.value = draft.title;
       create.elements.acceptance.value = draft.acceptance;
-      if (draft.source) create.elements.source.value = draft.source;
+      if (draft.source && ownGroups.has(draft.source)) create.elements.source.value = draft.source;
       if (draft.target) create.elements.target.value = draft.target;
       create.elements.due.value = draft.due || "";
     }
@@ -609,6 +659,7 @@ async function renderCollaboration() {
     for (const button of list.querySelectorAll("[data-edit-order]")) {
       button.onclick = () => {
         const order = orders.data.find((item) => String(item.id) === button.dataset.editOrder);
+        $("#legacy-order-panel").open = true;
         form.dataset.id = order.id;
         form.elements.title.value = order.title;
         form.elements.source.value = order.source_group || "";
@@ -658,16 +709,18 @@ async function renderCollaboration() {
 }
 
 function render() {
-  document.body.classList.toggle("group-view", view === "collaboration");
+  document.body.classList.toggle("group-view", workspaceView(view));
+  if (!workspaceView(view)) $(".legacy-nav").open = true;
   renderInbox();
   profile = data.profiles.find((p) => p.id === user?.id);
   if (!demo && !user && view === "mine") view = "board";
   prepareAdmin();
+  $("#account").hidden = demo && workspaceView(view);
   $("#account").textContent = user
     ? "○　" + (profile?.name || "等待入馆")
     : "○　登录会馆";
-  $("#notice").textContent = view === "collaboration"
-    ? demo ? "演示环境 · 仅预览工单草稿" : user ? "成员可提交草稿，发起组负责人确认后发布。" : "请登录会馆，使用已加入小组的账号。"
+  $("#notice").textContent = workspaceView(view)
+    ? demo ? "组别目录预览 · 未连接正式工单服务" : user ? "成员可提交草稿，发起组负责人确认后发布。" : "请登录会馆，使用已加入小组的账号。"
     : demo
     ? "演示会馆 · 当前使用示例任务，本机保存；可切换画师 / 负责人体验流程。"
     : user && !profile?.active
@@ -718,7 +771,8 @@ function render() {
     .querySelectorAll("nav button")
     .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $("#crumb").textContent = {
-    admin: "负责人工作台",
+    admin: "美术管理工作台",
+    personal: "我的共创工单",
     collaboration: "共创工单",
     board: "任务公告栏",
     mine: "我的画桌",
@@ -726,17 +780,18 @@ function render() {
     rank: "贡献芳名录",
   }[view];
   $("#section-title").textContent = {
-    admin: "发任务、分画师、看交稿。",
-    collaboration: "跨组任务与交接",
+    admin: "美术任务与成员管理",
+    personal: "我的共创工单",
+    collaboration: groupScope ? "组别工单" : "全部共创工单",
     board: "今天，想画点什么？",
     mine: "给每一份灵感，留一点时间。",
     gallery: "交上来的每一张，都在这里。",
     rank: "每一笔，都算数。",
   }[view];
   $("#section-label").textContent =
-    view === "collaboration" ? "GUILD WORKSPACE" : view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
-  $("#toolbar").hidden = ["rank", "admin", "gallery", "collaboration"].includes(view);
-  if (view === "collaboration" && (demo || user)) {
+    workspaceView(view) ? "GUILD WORKSPACE" : view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
+  $("#toolbar").hidden = workspaceView(view) || ["rank", "admin", "gallery"].includes(view);
+  if (workspaceView(view)) {
     void renderCollaboration();
     return;
   }
@@ -1424,7 +1479,7 @@ function account() {
   if (user) {
     modal(
       "我的账号",
-      `<p class="detail-copy">${esc(profile?.name || user.email || "当前账号")}<br>${profile?.active ? "已入馆" : accessMessage()}</p><form id="nickname-form"><label class="field">画师昵称<input name="name" required maxlength="40" value="${esc(profile?.name || "")}"></label><button class="primary">保存昵称</button></form><p class="muted">账号尾号：${esc(user.id.slice(-6))}，供负责人核对。</p><button id="replay-tour" class="outline">再看一次功能引导</button><div class="toggle-row"><span id="announcement-switch-label">首页公告栏<small>显示美术组阶段公告</small></span><button type="button" role="switch" id="announcement-switch" class="switch" aria-labelledby="announcement-switch-label" aria-checked="${announcementShown()}"><span class="switch-knob"></span></button></div><button id="signout" class="outline">退出登录</button>`,
+      `<p class="detail-copy">${esc(profile?.name || user.email || "当前账号")}<br>${profile?.active ? "已入馆" : accessMessage()}</p><form id="nickname-form"><label class="field">共创昵称<input name="name" required maxlength="40" value="${esc(profile?.name || "")}"></label><button class="primary">保存昵称</button></form><p class="muted">账号尾号：${esc(user.id.slice(-6))}，供负责人核对。</p><button id="replay-tour" class="outline">查看美术工作区引导</button><div class="toggle-row"><span id="announcement-switch-label">首页公告栏<small>仅在美术工作区显示阶段公告</small></span><button type="button" role="switch" id="announcement-switch" class="switch" aria-labelledby="announcement-switch-label" aria-checked="${announcementShown()}"><span class="switch-knob"></span></button></div><button id="signout" class="outline">退出登录</button>`,
     );
     $("#nickname-form").onsubmit = async (e) => {
       e.preventDefault();
@@ -1453,7 +1508,7 @@ function account() {
   }
   modal(
     "登录会馆",
-    '<p class="muted">输入邮箱收验证码就能登录。注册过的邮箱会直接进原来的账号，不会新建。新账号需要负责人开通后才能查看任务。</p><form id="login"><label class="field">邮箱<input name="email" type="email" required autocomplete="email"></label><label class="field">画师昵称<small class="muted">（第一次来才需要填，可以使用自己的昵称）</small><input name="artist_name" maxlength="40" autocomplete="nickname" placeholder="已注册过可以不填"></label><button class="primary">发送验证码</button></form>',
+    '<p class="muted">输入邮箱收验证码就能登录。注册过的邮箱会直接进原来的账号，不会新建。新账号需要负责人开通后才能查看任务。</p><form id="login"><label class="field">邮箱<input name="email" type="email" required autocomplete="email"></label><label class="field">共创昵称<small class="muted">（第一次来才需要填，可以使用自己的昵称）</small><input name="artist_name" maxlength="40" autocomplete="nickname" placeholder="已注册过可以不填"></label><button class="primary">发送验证码</button></form>',
   );
   $("#login").onsubmit = async (e) => {
     e.preventDefault();
@@ -1502,6 +1557,8 @@ document.addEventListener("click", (e) => {
       return;
     }
     view = b.dataset.view;
+    groupScope = "";
+    if (view !== "admin") window.history.pushState(null, "", "#" + view);
     query = ""; $("#search").value = "";
     filter = "all";
     render();
@@ -1569,6 +1626,12 @@ function openAnnouncement() {
   document.querySelector('.campaign-announcement').scrollIntoView({block:'start', behavior:'smooth'});
 }
 async function init() {
+  addEventListener("hashchange", () => {
+    [view, groupScope] = readWorkRoute();
+    incomingDraft = incomingOrderDraft();
+    query = ""; $("#search").value = ""; filter = "all";
+    render();
+  });
   initAnnouncement();
   if (demo) {
     try {
@@ -1577,6 +1640,7 @@ async function init() {
       data = seed();
     }
     user = { id: "demo-0" };
+    $("#connection").textContent = "仅目录预览";
     render();
     addEventListener("storage", (e) => {
       if (e.key === DEMO) {
