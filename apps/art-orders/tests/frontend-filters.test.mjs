@@ -14,12 +14,13 @@ const el = (key) => {
 };
 const document = { body: el("body"), addEventListener() {}, querySelector: (s) => el(s), querySelectorAll: () => [], createElement: () => el("#import-summary"), visibilityState: "visible" };
 const ctx = vm.createContext({ renderInbox() {}, document, window: { GUILD_CONFIG: { supabaseUrl: "https://x.supabase.co", supabaseKey: "pk" } },
-  localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout,
+  URLSearchParams, localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, setInterval() {}, setTimeout, clearTimeout,
   crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000000" }, console, Date, Intl, URL });
 vm.runInContext(source + `
 globalThis.__t = {
   set(v) { ({ user, profile, view, filter, data } = v); accessLoad = v.accessLoad || "ready"; adminFilter = v.adminFilter || "submitted"; },
-  submissionFileType, workTile, submissionAccessHint, belongsToMe, render, renderCollaboration,
+  submissionFileType, workTile, submissionAccessHint, belongsToMe, render, renderCollaboration, readWorkRoute,
+  setScope(scope, page) { groupScope = scope; view = page; },
   setClient(candidate) { client = candidate; }, matchesTaskFilter, taskLabel, syncBadge, sourceState, canDeleteTask, canUnpublish, importDetail, artistBindHTML,
 };`, ctx);
 const T = ctx.__t;
@@ -294,17 +295,22 @@ console.log('PASS: other-member tile contains only preview path; low-res scaling
 // The group work order view uses the real rendering and keeps legacy actions separate.
 T.set({ user: { id: "producer" }, profile: { role: "artist", active: false }, view: "collaboration",
   filter: "all", data: base });
+assert.equal(T.readWorkRoute().join("|"), "collaboration|");
+ctx.window.location = {hash: "#group=" + encodeURIComponent("配音")};
+assert.equal(T.readWorkRoute().join("|"), "collaboration|配音");
+ctx.window.location.hash = "#board";
+assert.equal(T.readWorkRoute().join("|"), "board|");
 const groupTables = {
-  guild_groups: [{ name: "台词", organization_status: "已确认" }, { name: "配音", organization_status: "已确认" }],
+  guild_groups: [{ name: "台词", organization_status: "已确认" }, { name: "配音", organization_status: "已确认" }, { name: "开发", organization_status: "已确认" }],
   guild_work_orders: [{ id: 1, title: "<group-order>", source_group: "台词", target_group: "配音",
     created_by: "lead", status: "ready", progress: 0, due_at: "2000-01-03T00:00:00Z" },
-  { id: 2, title: "旧交接", status: "ready", source_group: "台词", target_group: "配音", created_by: null }],
+  { id: 2, title: "旧交接", status: "ready", source_group: "台词", target_group: "配音", created_by: null },
+  { id: 3, title: "开发可见工单", status: "active", source_group: "开发", target_group: "开发", created_by: "producer" }],
   guild_group_members: [{ guild_user_id: "producer", group_name: "配音", is_lead: false }],
   guild_handoff_templates: [], guild_roster_review: [], guild_group_order_templates: [],
   guild_group_order_events: [{ order_id: 1, revision: 1, action: "publish", note: "<note>",
     created_at: "2000-01-01T00:00:00Z" }],
 };
-el("#collaboration-group").options = [{ value: "" }, { value: "配音" }];
 els.set("#collaboration-edit", null);
 els.set("#collaboration-create", null);
 let eventColumns;
@@ -319,3 +325,14 @@ assert.doesNotMatch(el("#list").innerHTML, /<group-order>|<note>/);
 assert.match(el("#list").innerHTML, /已逾期/);
 assert.equal(eventColumns, "order_id,revision,action,actor,note,progress,status,created_at");
 console.log("PASS: ordinary member claims group work, legacy actions stay scoped, and audit rendering escapes text");
+
+T.setScope("配音", "collaboration");
+await T.renderCollaboration();
+assert.match(el("#list").innerHTML, /group=%E9%85%8D%E9%9F%B3" aria-current="page"/);
+assert.match(el("#list").innerHTML, /旧交接/);
+assert.doesNotMatch(el("#list").innerHTML, /开发可见工单/);
+T.setScope("", "personal");
+await T.renderCollaboration();
+assert.match(el("#list").innerHTML, /开发可见工单/);
+assert.doesNotMatch(el("#list").innerHTML, /旧交接|data-status="claim"/);
+console.log("PASS: stable team routes, source/target filtering, and personal queue exclude unrelated records");
