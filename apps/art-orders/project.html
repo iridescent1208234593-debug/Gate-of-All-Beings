@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目动态与游戏调校 · 众生之门</title>
+<link rel="stylesheet" href="project.css">
+<main>
+<header><a href="./#collaboration">← 全组工单</a><a href="https://github.com/iridescent1208234593-debug/Gate-of-All-Beings">查看主仓库 ↗</a></header>
+<h1>项目动态与游戏调校</h1>
+<section aria-labelledby="cards-title"><h2 id="cards-title">众生牌录 · 灵卡调校</h2>
+<p>打开图鉴，选择一张卡，试调灵力消耗、目标或效果。核对调整前后的差异，再交给小组试玩和验收。</p>
+<a class="action" href="/app/modules/cards/#collection">打开灵卡图鉴</a></section>
+<section aria-labelledby="river-title"><h2 id="river-title">河陆 · 物品配置</h2>
+<p>选择项目里的 river_journal_items.json，在浏览器本地编辑。下载副本后可交给河陆测试组验证。新增物品的获取方式需另行配置。</p>
+<input id="catalog" aria-label="导入物品表" type="file" accept=".json">
+<form id="edit" hidden>
+  <label>物品<select id="item"></select></label>
+  <label>编号<input required id="key" pattern="[a-z][a-z0-9_]{0,63}" title="以小写英文开头，可用小写英文、数字和下划线"></label>
+  <label>名称<input required maxlength="80" id="name"></label>
+  <label>每格最多存放<input required id="limit" type="number" min="1" max="1000000" step="1"></label>
+  <button type="submit">加入本次修改</button>
+</form>
+<p role="status" id="catalog-status"></p>
+<pre id="diff"></pre>
+<a class="action" hidden id="download" download="river_journal_items.candidate.json">下载测试副本</a>
+</section>
+<section aria-labelledby="changes-title"><h2 id="changes-title">众生之门项目动态</h2>
+<form id="filters"><label>查看 <select id="kind"><option value="pulls">改动提案和合入记录</option><option value="issues">需求与问题</option><option value="commits">主线修改记录</option><option value="releases">已发布的版本</option></select></label>
+<button type="submit">刷新</button></form><p id="status" role="status"></p><ol id="items"></ol>
+<a id="more" href="https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/pulls">查看仓库完整列表 ↗</a></section>
+</main><script type="module" src="project.mjs"></script></html>

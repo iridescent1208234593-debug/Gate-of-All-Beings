@@ -88,7 +88,11 @@ test("private workbook snapshots import as drafts and can be reapplied", { skip:
   try {
     const sql = fs.readFileSync(process.env.COLLABORATION_PRIVATE_SQL, "utf8");
     await db.exec(sql);
+    const existing = await db.query("select id, source_key, title, status, acceptance, deliverable, review_note from guild_work_orders order by id");
+    await db.exec(read("../supabase/028_guild_work_order_lifecycle.sql"));
     await db.exec(sql);
+    const restored = await db.query("select id, source_key, title, status, acceptance, deliverable, review_note from guild_work_orders order by id");
+    assert.ok(JSON.stringify(restored.rows) === JSON.stringify(existing.rows), "Historical drafts must survive migration and reimport");
     const counts = await db.query(`select
       (select count(*)::int from guild_groups) as groups,
       (select count(*)::int from guild_roster_review) as roster,

@@ -1861,3 +1861,16 @@ input, textarea, select, button { font-family: "Noto Sans SC", sans-serif; }
 .work .work-art.has-img img,
 .art-preview,
 .art-preview img { background: #fff; }
+
+nav .repo-link { display:block; padding:12px; color:inherit; text-underline-offset:3px; }
+.group-view :is(.campaign-announcement, .hero, .stats, .right-rail) { display:none; }
+.group-view :is(.workspace, #list) { grid-template-columns:minmax(0, 1fr); }
+.group-view #list { overflow-wrap:anywhere; white-space:pre-line; }
+.group-view #list > * { white-space:normal; }
+.group-view #list :is(article p, li) { white-space:pre-line; }
+.group-view #list form { display:grid; gap:12px; padding:20px; border:1px solid #c4cebe; border-radius:12px; }
+.group-view #list label { display:grid; gap:5px; min-width:0; }
+.group-view #list :is(input, select, textarea) { width:100%; padding:10px; font:inherit; color:inherit; border:1px solid #a5b3a0; border-radius:6px; background:white; }
+.group-view #list textarea { min-height:9em; resize:vertical; }
+.group-view #list form button { justify-self:start; }
+.group-view #list article { padding:16px; }
