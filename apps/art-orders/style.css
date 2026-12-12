@@ -1921,3 +1921,5 @@ nav .repo-link { display:block; padding:12px; color:inherit; text-underline-offs
 .group-directory a { display:inline-flex; align-items:center; text-decoration:none; }
 .group-directory a[aria-current="page"] { background:var(--green); color:#fffdf5; }
 .group-view .panel { min-width:0; }
+
+.group-view #new-group-order > summary { min-height:44px; display:list-item; padding:10px 0; }

@@ -465,7 +465,7 @@ async function renderCollaboration() {
     (!personal || [order.assignee, order.created_by].includes(viewer)) &&
     (!pane || order.source_group === pane || order.target_group === pane));
   const managed = (order) => order.created_by != null;
-  const labels = { draft: "草稿", ready: "待接收", active: "制作中", review: "待验收", done: "已验收" };
+  const labels = { draft: "草稿", ready: "待认领 / 接收", active: "制作中", review: "待验收", done: "已验收" };
   const actions = (order) => {
     if (managed(order)) {
       if (!currentWorkflow) return [];
@@ -508,7 +508,7 @@ async function renderCollaboration() {
       <span class="group-filter-count">${visibleOrders.length} 份可见工单</span></div>
     ${pane === "美术组" ? '<p><button class="outline" data-view="board">美术任务与历史卡牌</button> <a class="outline" href="https://aaabby-w.github.io/artist_ranking/">原美术工单站 ↗</a></p>' : ""}
     ${incomingDraft && !(currentWorkflow && memberGroups.length) ? '<p>草稿仍在本页链接中。请使用已加入发起组的候选账号，并确认全组工单服务已启用。</p>' : ""}
-    ${currentWorkflow && memberGroups.length ? `<form id="collaboration-create">
+    ${currentWorkflow && memberGroups.length ? `<details id="new-group-order" ${incomingDraft || renderCollaboration.draft ? "open" : ""}><summary>＋ 新建工单</summary><form id="collaboration-create">
       <h3>新建工单</h3>
       <label>标题<input name="title" required maxlength="160"></label>
       <label>发起组<select name="source" required>${groupOptions(memberGroups)}</select></label>
@@ -518,7 +518,7 @@ async function renderCollaboration() {
       <label>截止时间（本机时区）<input name="due" type="datetime-local"></label>
       <label>验收标准<textarea name="acceptance" maxlength="4000" placeholder="留空时沿用选定模板的验收标准"></textarea></label>
       <button class="primary" type="submit">保存草稿</button>
-    </form>` : ""}
+    </form></details>` : ""}
     ${admin ? `<details id="legacy-order-panel"><summary>兼容旧版交接记录（负责人）</summary><form id="collaboration-edit">
       <h3>旧版交接草稿</h3>
       <label>标题<input name="title" required></label>
@@ -534,7 +534,7 @@ async function renderCollaboration() {
     </div>
     <h3>工单</h3><p id="group-order-empty" hidden>没有符合条件的工单。</p>
     ${visibleOrders.map((order) => `<article class="group-order-card" data-order-status="${esc(order.status)}">
-      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${labels[order.status] || "未知状态"}</span></div>
+      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${managed(order) && order.status === "ready" ? "待认领" : labels[order.status] || "未知状态"}</span></div>
       ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
       <p class="group-order-route">${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
       <p class="group-order-acceptance">${esc(order.acceptance)}</p>
