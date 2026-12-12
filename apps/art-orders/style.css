@@ -1862,6 +1862,54 @@ input, textarea, select, button { font-family: "Noto Sans SC", sans-serif; }
 .art-preview,
 .art-preview img { background: #fff; }
 
+.order-feedback-dialog {
+  max-width: min(440px, calc(100vw - 32px));
+  width: 100%;
+  margin: auto;
+  padding: 20px 22px;
+  border: 1px solid #d4cfbe;
+  border-radius: 14px;
+  background: #fbf8f2;
+  color: #304b41;
+  box-shadow: 0 18px 48px rgba(32, 46, 38, 0.24);
+}
+.order-feedback-dialog::backdrop {
+  background: rgba(24, 34, 28, 0.48);
+}
+.order-feedback-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.order-feedback-dialog p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+  color: #4f6357;
+}
+.order-feedback-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #5c7063;
+}
+.order-feedback-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 16px;
+  padding: 9px 11px;
+  border: 1px solid #c5cbbd;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fffdf8;
+  color: #2c3d35;
+}
+.order-feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 nav .repo-link { display:block; padding:12px; color:inherit; text-underline-offset:3px; }
 .group-view :is(.campaign-announcement, .hero, .stats, .right-rail) { display:none; }
 .group-view :is(.workspace, #list) { grid-template-columns:minmax(0, 1fr); }

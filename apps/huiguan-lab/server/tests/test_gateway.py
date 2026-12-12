@@ -442,3 +442,10 @@ def test_admin_static_serves_shared_feedback(gateway):
     js = httpx.get(gateway.admin + "/static/feedback.js", timeout=5)
     assert css.status_code == 200 and ".qc-dialog" in css.text
     assert js.status_code == 200 and "IridescentlyFeedback" in js.text
+
+
+def test_public_static_serves_shared_feedback(gateway):
+    css = httpx.get(gateway.base + "/static/feedback.css", timeout=5)
+    js = httpx.get(gateway.base + "/static/feedback.js", timeout=5)
+    assert css.status_code == 200 and ".qc-dialog" in css.text
+    assert js.status_code == 200 and "IridescentlyFeedback" in js.text

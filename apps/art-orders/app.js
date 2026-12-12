@@ -1,5 +1,101 @@
 // Private inbox and first-visit walkthrough. All writes use self-scoped RPCs.
 let inboxRows = [], inboxOwner = null, inboxBusy = false, tourOpen = false;
+let feedbackDialogEl = null, feedbackNextSession = 0, feedbackActiveSession = 0, feedbackActiveFinish = null;
+function openFeedbackDialog({ kind, title, message, confirmText = "确认", cancelText = "取消", placeholder = "", defaultValue = "", danger = false }) {
+  if (feedbackActiveFinish) feedbackActiveFinish(kind === "prompt" ? null : false);
+  if (!feedbackDialogEl || !feedbackDialogEl.isConnected) {
+    feedbackDialogEl = document.createElement("dialog");
+    feedbackDialogEl.className = "order-feedback-dialog";
+    feedbackDialogEl.setAttribute("aria-modal", "true");
+    document.body.appendChild(feedbackDialogEl);
+  }
+  const dlg = feedbackDialogEl;
+  const sessionId = ++feedbackNextSession;
+  feedbackActiveSession = sessionId;
+  const titleId = `order-fb-title-${sessionId}`;
+  const descId = `order-fb-desc-${sessionId}`;
+  const inputId = `order-fb-input-${sessionId}`;
+  dlg.replaceChildren();
+  dlg.setAttribute("aria-labelledby", titleId);
+  dlg.setAttribute("aria-describedby", descId);
+
+  const heading = document.createElement("h3");
+  heading.id = titleId;
+  heading.textContent = title || (kind === "prompt" ? "填写信息" : "请确认");
+  dlg.appendChild(heading);
+
+  const body = document.createElement("p");
+  body.id = descId;
+  body.textContent = message || "";
+  dlg.appendChild(body);
+
+  let inputEl = null;
+  if (kind === "prompt") {
+    const label = document.createElement("label");
+    label.htmlFor = inputId;
+    label.className = "order-feedback-label";
+    label.textContent = placeholder || title || "输入内容";
+    inputEl = document.createElement("input");
+    inputEl.id = inputId;
+    inputEl.type = "text";
+    inputEl.value = defaultValue == null ? "" : String(defaultValue);
+    inputEl.placeholder = placeholder;
+    dlg.append(label, inputEl);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "order-feedback-actions";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "outline";
+  cancelBtn.textContent = cancelText;
+  const okBtn = document.createElement("button");
+  okBtn.type = "button";
+  okBtn.className = danger ? "outline danger" : "primary";
+  okBtn.textContent = confirmText;
+  actions.append(cancelBtn, okBtn);
+  dlg.appendChild(actions);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled || sessionId !== feedbackActiveSession) return;
+      settled = true;
+      feedbackActiveSession = 0;
+      feedbackActiveFinish = null;
+      dlg.removeEventListener("cancel", onCancel);
+      dlg.removeEventListener("click", onBackdrop);
+      dlg.removeEventListener("close", onClose);
+      if (dlg.open) dlg.close();
+      resolve(value);
+    };
+    const onCancel = (ev) => { ev.preventDefault(); finish(kind === "prompt" ? null : false); };
+    const onClose = () => finish(kind === "prompt" ? null : false);
+    const onBackdrop = (ev) => {
+      if (ev.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) {
+        finish(kind === "prompt" ? null : false);
+      }
+    };
+    feedbackActiveFinish = finish;
+    cancelBtn.onclick = () => finish(kind === "prompt" ? null : false);
+    okBtn.onclick = () => finish(kind === "prompt" ? inputEl.value : true);
+    if (inputEl) {
+      inputEl.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); finish(inputEl.value); }
+      });
+    }
+    dlg.addEventListener("cancel", onCancel);
+    dlg.addEventListener("click", onBackdrop);
+    dlg.addEventListener("close", onClose);
+    dlg.showModal();
+    if (inputEl) inputEl.focus();
+    else cancelBtn.focus();
+  });
+}
+const confirmDialog = (opts) => openFeedbackDialog({ kind: "confirm", ...opts });
+const promptDialog = (opts) => openFeedbackDialog({ kind: "prompt", ...opts });
 function renderInbox() {
   let b=document.querySelector('#inbox');
   if(!b){b=document.createElement('button');b.id='inbox';b.className='inbox-button';document.querySelector('header > div').prepend(b);b.onclick=()=>{if(!demo&&!user){account();document.querySelector('#dialog-title').textContent='登录后查看信箱';return;}openInbox();};}
@@ -628,15 +724,24 @@ async function renderCollaboration() {
     };
   }
   for (const button of list.querySelectorAll("[data-order]")) {
-    button.onclick = () => {
+    button.onclick = async () => {
       const status = button.dataset.status;
       const order = orders.data.find((item) => String(item.id) === button.dataset.order);
       if (managed(order)) {
         const prompts = { submit: "填写成果链接、版本或交付说明", return: "填写退回原因",
           progress: "填写本次进度说明" };
-        const note = prompts[status] ? window.prompt(prompts[status]) : "";
+        const note = prompts[status] ? await promptDialog({
+          title: status === "submit" ? "提交成果说明" : status === "return" ? "填写退回原因" : "填写进度说明",
+          message: prompts[status],
+          placeholder: prompts[status],
+        }) : "";
         if (note === null) return;
-        const percent = status === "progress" ? window.prompt("填写 0 到 100 的整数进度", order.progress) : null;
+        const percent = status === "progress" ? await promptDialog({
+          title: "更新进度",
+          message: "填写 0 到 100 的整数进度",
+          placeholder: "0 - 100",
+          defaultValue: order.progress,
+        }) : null;
         if (status === "progress" && (percent === null || !/^\d{1,3}$/.test(percent) || Number(percent) > 100)) {
           if (percent !== null) $("#collaboration-feedback").textContent = "请输入 0 到 100 的整数。";
           return;
@@ -648,7 +753,11 @@ async function renderCollaboration() {
       }
       const question = status === "review" ? "填写成果链接、版本或交付说明"
         : order.status === "review" && status === "active" ? "填写退回原因" : "";
-      const note = question ? window.prompt(question) : "";
+      const note = question ? await promptDialog({
+        title: status === "review" ? "提交成果说明" : "填写退回原因",
+        message: question,
+        placeholder: question,
+      }) : "";
       if (note === null) return;
       void mutate(button, "guild_advance_work_order", {
         p_id: button.dataset.order, p_status: status, p_note: note,
@@ -1307,8 +1416,13 @@ function detail(id) {
     }
     act("claim", id);
   });
-  $("#withdraw-submission")?.addEventListener("click", () => {
-    if (confirm("撤回这次交稿吗？任务将回到创作中，已上传图片和交稿记录保留。修改后需要重新提交验收。")) act("withdraw", id);
+  $("#withdraw-submission")?.addEventListener("click", async () => {
+    if (await confirmDialog({
+      title: "撤回交稿？",
+      message: "撤回这次交稿吗？任务将回到创作中，已上传图片和交稿记录保留。修改后需要重新提交验收。",
+      confirmText: "撤回交稿",
+      danger: true,
+    })) act("withdraw", id);
   });
   $("#release")?.addEventListener("click", () => act("release", id));
   let uploadedFile = null, uploadedURL = null;
@@ -2249,7 +2363,12 @@ function canUnpublish(t) {
 async function unpublishTask(id) {
   const t = data.tasks.find((x) => x.id === id);
   if (!t || !canUnpublish(t)) return toast("这份任务不能撤回，请刷新后再试");
-  if (!confirm(`撤回「${t.title}」的发布吗？它会回到原来的列表，分值和 DDL（截止日期） 不变。`)) return;
+  if (!(await confirmDialog({
+    title: "撤回任务发布？",
+    message: `撤回「${t.title}」的发布吗？它会回到原来的列表，分值和 DDL（截止日期） 不变。`,
+    confirmText: "撤回发布",
+    danger: true,
+  }))) return;
   try {
     await adminRPC("guild_unpublish_task", { p_task: id }, () => Object.assign(t, { status: "imported", assignee: null, artist_name: null }));
     if ($("#dialog").open) $("#dialog").close();
@@ -2294,7 +2413,12 @@ function bindArtistActions(t) {
     }
   });
   $("#release-name")?.addEventListener("click", async () => {
-    if (!confirm(`把「${t.title}」改回待认领吗？`)) return;
+    if (!(await confirmDialog({
+      title: "改回待认领？",
+      message: `把「${t.title}」改回待认领吗？`,
+      confirmText: "改回待认领",
+      danger: true,
+    }))) return;
     try {
       await adminRPC("guild_release_artist_name", { p_task: t.id }, () => Object.assign(t, { artist_name: null, status: "open" }));
       $("#dialog").close();
@@ -2315,7 +2439,12 @@ async function deleteTask(id) {
   if (!t || !canDeleteTask(t)) return toast("这份任务不能删除，请刷新后再试");
   const subs = data.submissions.filter((s) => s.task_id === id);
   const images = subs.map((s) => uploadedImagePath(s.url)).filter(Boolean);
-  if (!confirm(`确定删除「${t.title}」吗？${subs.length ? `\n它的 ${subs.length} 条交稿记录${images.length ? `和 ${images.length} 张上传图片` : ""}也会一起删除。` : ""}\n删除后无法恢复。`)) return;
+  if (!(await confirmDialog({
+    title: "删除任务？",
+    message: `确定删除「${t.title}」吗？${subs.length ? `\n它的 ${subs.length} 条交稿记录${images.length ? `和 ${images.length} 张上传图片` : ""}也会一起删除。` : ""}\n删除后无法恢复。`,
+    confirmText: "删除任务",
+    danger: true,
+  }))) return;
   try {
     await adminRPC("guild_delete_task", { p_task: id }, () => {
       data.tasks = data.tasks.filter((x) => x.id !== id);

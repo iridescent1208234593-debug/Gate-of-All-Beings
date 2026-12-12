@@ -825,7 +825,7 @@ export class UI {
       <div class="menu-section"><h3>Controls</h3><div class="legend">${controls}</div></div>
       <div class="menu-section"><h3>The Divine Hand</h3><div class="legend">${tools}</div></div>`;
     $('menu-close').onclick = () => this.closeMenu();
-    $('menu-restart').onclick = () => { if (confirm('Restart the world with a new seed? The current world will be lost.')) location.reload(); };
+    $('menu-restart').onclick = () => this._confirmRestart();
     $('menu-pause').onclick = () => { if (this.game) { this.game.togglePause(); this._syncMenu(); } };
     $('menu-speed').onclick = () => { if (this.game) { this.game.cycleSpeed(); this._syncMenu(); } };
     $('menu-nations').onclick = () => { this.closeMenu(); this.openNations(); };
@@ -838,6 +838,48 @@ export class UI {
     const pb = $('menu-pause'), sb = $('menu-speed');
     if (pb) pb.textContent = sp === 0 ? '▶ Resume' : '⏸ Pause';
     if (sb) sb.textContent = sp === 0 ? '▶ Speed' : `▶ Speed ${sp}×`;
+  }
+
+  _confirmRestart() {
+    let dlg = $('aeon-restart-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'aeon-restart-dialog';
+      dlg.setAttribute('aria-modal', 'true');
+      dlg.setAttribute('aria-labelledby', 'aeon-restart-title');
+      dlg.setAttribute('aria-describedby', 'aeon-restart-desc');
+      dlg.style.cssText = 'max-width:min(380px,calc(100vw - 32px));width:100%;margin:auto;padding:20px 22px;border:1px solid rgba(148,163,184,.35);border-radius:12px;background:#111827;color:#e5e7eb;box-shadow:0 20px 50px rgba(0,0,0,.55);font-family:inherit';
+      const title = document.createElement('h3');
+      title.id = 'aeon-restart-title';
+      title.textContent = 'New World?';
+      title.style.cssText = 'margin:0 0 8px;font-size:16px';
+      const desc = document.createElement('p');
+      desc.id = 'aeon-restart-desc';
+      desc.textContent = 'Restart the world with a new seed? The current world will be lost.';
+      desc.style.cssText = 'margin:0 0 18px;font-size:14px;line-height:1.5;color:#cbd5e1';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.className = 'menu-btn';
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.textContent = 'Restart';
+      okBtn.className = 'menu-btn';
+      okBtn.style.cssText = 'border-color:#dc2626;background:#b91c1c;color:#fff';
+      actions.append(cancelBtn, okBtn);
+      dlg.append(title, desc, actions);
+      dlg.addEventListener('click', (ev) => {
+        if (ev.target !== dlg) return;
+        const r = dlg.getBoundingClientRect();
+        if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) dlg.close();
+      });
+      cancelBtn.addEventListener('click', () => dlg.close());
+      okBtn.addEventListener('click', () => { dlg.close(); location.reload(); });
+      document.body.appendChild(dlg);
+    }
+    if (!dlg.open) dlg.showModal();
   }
 
   // ---- onboarding hint -------------------------------------------------
