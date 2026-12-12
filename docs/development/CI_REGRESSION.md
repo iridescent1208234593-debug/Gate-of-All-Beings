@@ -2,7 +2,7 @@
 
 ## 两个检查名
 
-- `regression`：分支 push 或手动触发时运行。
+- `regression`：push 到 `master` 或手动触发时运行（功能分支由 PR 的 `merge-gate` 覆盖，避免与同 head 的 push 重复执行）。
 - `merge-gate`：Pull Request 事件运行，在 GitHub 生成的合并结果上运行。
 
 两者使用同一个 `.github/workflows/regression.yml`：`regression` job 按改动范围跑依赖审计、构建与回归，`lab-regression` / `lab-merge-gate` job 并行跑 LAB 的 Godot 客户端与 gateway 测试（不依赖构建产物，所以不在关键路径上）。两个事件差别只有触发事件、合并检出和检查显示名。不要为了定位失败重复运行整套回归，先看失败步骤与 `regression-report` artifact。
@@ -31,9 +31,9 @@ workflow 故意不用 `paths` 过滤：`regression` / `merge-gate` 是 required 
 
 PR 回归比较实际检出的合并提交和它的第一父提交。主检查与 LAB 都用相同规则和深度 2 的检出，先检查基线对象是否已在本地，再按需拉取。PR 检出与触发 SHA 不一致，或者检出的提交没有两个父提交时，检查失败，防止对错误的快照给出结果。Push 使用事件的 `before`，手动触发跑全量。基线缺失、diff 不可用、diff 为空、共享路径或未知路径均退回全量。跨组重命名会检查原路径和新路径。
 
-模块级改动不会重新构建全部候选，但两个真实构建浏览器检查各自需要多个模块，选择器会补齐它们但不补测：Cards 组构建 Cards、Slay、Management（`navigation-real-cards-slay.cjs`）和 Softie；Management/Softie/Ecology/World Map 组构建 Management、Softie、Ecology、AEON、World Map（`navigation-real-save-smoke.cjs`）。只有 Cards、Management、Softie 跑真实挂载检查（`apps/shell/tests/module-lifecycle-real.mjs` 只认得这三个内嵌视图），且该脚本固定以 Softie 作为挂载锚点。Slay 单独改动复用 Cards/Slay 导航，不启用只面向 Cards、Management、Softie 的真实挂载检查。Juling 单独改动运行自己的浏览器流程，Shell 或全量范围也会继续运行该流程。AEON 独立工作流继续提供分支反馈。此行为由 `tools/checks/test_change_scope.py` 覆盖。
+模块级改动不会重新构建全部候选，但两个真实构建浏览器检查各自需要多个模块，选择器会补齐它们但不补测：Cards 组构建 Cards、Slay、Management（`navigation-real-cards-slay.cjs`）和 Softie；Management/Softie/Ecology/World Map 组构建 Management、Softie、Ecology、AEON、World Map（`navigation-real-save-smoke.cjs`）。只有 Cards、Management、Softie 跑真实挂载检查（`apps/shell/tests/module-lifecycle-real.mjs` 只认得这三个内嵌视图），且该脚本固定以 Softie 作为挂载锚点。Slay 单独改动复用 Cards/Slay 导航，不启用只面向 Cards、Management、Softie 的真实挂载检查。Juling 单独改动运行自己的浏览器流程，Shell 或全量范围也会继续运行该流程。AEON 由独立工作流 `.github/workflows/aeon.yml` 在 `apps/aeon/**` 的 PR 与 `master` push 上执行，`regression.py` 仅在显式传入 `--groups aeon` 时运行 AEON 套件，避免全量回归重复耗时约 1 分钟。此行为由 `tools/checks/test_change_scope.py` 与 `tools/checks/test_regression.py` 覆盖。
 
-看选中了什么：`Select the checks this change can reach` 步骤会打印 `changed files`、`selected groups`、`skipped groups`、`reason`、`installs`、`builds`、`checks` 七行；其后未选中的步骤显示 skipped。回归报告 JSON 里的 `groups` 字段记录传给 `regression.py` 的组。
+看选中了什么：`Select the checks this change can reach` 步骤会打印 `checkout SHA`、`base SHA (<base_source>)`、`changed files` 及逐文件列表、`selected groups`、`skipped groups`、`reason`、`installs`、`builds`、`checks`；其后未选中的步骤显示 skipped。`base_source` 取值为 `fixture` / `push_before` / `merge_first_parent` / `none`。通过 `--report` 生成的 `change-scope.json` 也可传入 `regression.py --scope-report`，写入 `regression-report.json` 的 `change_scope` 字段，并在 `regression-report` 与 `lab-change-scope` artifact 中保留供下载；`regression-report.json` 里的 `groups` 字段记录传给 `regression.py` 的组。
 
 ## 本地验证
 
@@ -50,11 +50,11 @@ python -X utf8 tools/checks/test_change_scope.py
 BASE_SHA=$(git rev-parse origin/master) bash tools/checks/change-scope.sh
 ```
 
-回归入口本身接受同一套组名；省略 `--groups` 等价于 `--groups all`：
+注意区分**选择器组名**与 `regression.py --groups` 接受的组名（`CHECK_GROUPS`）：`docs`、`slay`、`juling`、`lab` 是选择器专用组名，会被 `regression.py` 拒绝；其中 `juling` / `slay` 在 `regression.py` 侧对应 `--groups tools`（并由 workflow 各自运行导航/存档步骤），`docs` 只跑依赖审计，`lab` 只唤醒并行的 `lab-*` job。省略 `--groups` 等价于 `--groups all`；`huiguan` 组支持 `--workers N`（CI 默认 `--workers 3`）为独立单测与浏览器检查分配隔离存储并发执行：
 
 ```powershell
 # 只跑选中组；仍使用脚本创建的临时 test 存储
-python -X utf8 tools/checks/regression.py --full --groups cards,huiguan
+python -X utf8 tools/checks/regression.py --full --groups cards,huiguan --workers 3
 
 # 完整回归（与 CI 全量路径一致）
 python -X utf8 tools/checks/regression.py --full --report $env:TEMP\regression-report.json

@@ -11,7 +11,7 @@ name: AEON
 #
 on:
   push:
-    branches: ['**']
+    branches: ['master']
     paths:
       - 'apps/aeon/**'
       - '.github/workflows/aeon.yml'

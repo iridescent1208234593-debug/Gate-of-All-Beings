@@ -84,6 +84,44 @@ class RegressionResultTests(unittest.TestCase):
             self.assertEqual(regression.main(), 0)
         self.assertEqual([command[1:] for command in commands], [["test", "--prefix", "apps/aeon"]])
 
+    def test_full_run_skips_aeon_suite_because_dedicated_workflow_covers_it(self):
+        commands = []
+
+        def record_check(results, name, command, **kwargs):
+            commands.append(command)
+            results.append({"check": name, "passed": True})
+
+        args = ["regression.py", "--groups", "all"]
+        with patch.object(os, "environ", dict(os.environ)), patch.object(sys, "argv", args), \
+                patch.object(regression, "run_check", side_effect=record_check), redirect_stdout(StringIO()):
+            regression.main()
+        self.assertTrue(commands)
+        self.assertFalse(any(cmd[-2:] == ["--prefix", "apps/aeon"] for cmd in commands))
+
+    def test_workers_validation_and_parallel_huiguan_order(self):
+        stderr = StringIO()
+        with patch.object(sys, "argv", ["regression.py", "--groups", "tools", "--workers", "0"]), \
+                redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as raised:
+                regression.main()
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("--workers must be at least 1", stderr.getvalue())
+
+        seen = []
+
+        def record_check(results, name, command, **kwargs):
+            seen.append(name)
+            results.append({"check": name, "passed": True})
+
+        args = ["regression.py", "--full", "--groups", "huiguan", "--workers", "2"]
+        with patch.object(os, "environ", dict(os.environ)), patch.object(sys, "argv", args), \
+                patch.object(regression, "run_check", side_effect=record_check), redirect_stdout(StringIO()):
+            self.assertEqual(regression.main(), 0)
+        report_names = seen
+        self.assertGreater(len(report_names), 5)
+        self.assertIn("OAuth return allowlist", report_names)
+        self.assertIn("Huiguan coc-sheet-browser", report_names)
+
     def test_tools_cannot_hide_a_selected_group_with_missing_options(self):
         for options, message in (([], "require --full"), (["--full"], "requires --modules")):
             with self.subTest(options=options):
