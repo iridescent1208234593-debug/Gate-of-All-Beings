@@ -1,6 +1,6 @@
 name: Regression
 
-# Every pushed branch and pull request runs the CI gate. The check names are stable:
+# Every master push and pull request runs the CI gate. The check names are stable:
 # `regression` / `merge-gate` (the required checks) plus the `lab-*` job. The steps
 # inside them are selected by `tools/checks/change-scope.sh` from the changed paths,
 # so a website-only change does not build every game module.
@@ -18,6 +18,8 @@ on:
     branches: ['master']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'
 
 permissions:
   contents: read
@@ -30,6 +32,8 @@ jobs:
   regression:
     # A distinct name keeps the merge result's check apart from the head branch's push run.
     name: ${{ github.event_name == 'pull_request' && 'merge-gate' || 'regression' }}
+    outputs:
+      aeon_selected: ${{ steps.scope.outputs.full == 'true' || contains(steps.scope.outputs.groups, 'aeon') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Every build and test step uses disposable storage; CI never sees production data.
@@ -53,13 +57,16 @@ jobs:
         run: bash tools/checks/change-scope.sh --report "$RUNNER_TEMP/change-scope.json"
       - name: Check the documentation index and asset sizes
         run: python3 tools/checks/docs-index.py
-      # Audits read the lockfiles only (~2s each) and need no install, so they run first: a
-      # vulnerable lockfile fails in seconds instead of after the full build and suite.
-      - name: Audit production npm dependencies
-        run: |
-          npm audit --omit=dev --audit-level=high
-          npm audit --prefix apps/www/gallery-engine --omit=dev --audit-level=high
-          npm audit --prefix apps/cards --omit=dev --audit-level=high
+      # Audit only affected lockfiles, or all three on the scheduled/manual/full path.
+      - name: Audit root production npm dependencies
+        if: steps.scope.outputs.audit_root == 'true'
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit gallery production npm dependencies
+        if: steps.scope.outputs.audit_gallery == 'true'
+        run: npm audit --prefix apps/www/gallery-engine --omit=dev --audit-level=high
+      - name: Audit Cards production npm dependencies
+        if: steps.scope.outputs.audit_cards == 'true'
+        run: npm audit --prefix apps/cards --omit=dev --audit-level=high
       - uses: actions/setup-python@v5
         if: steps.scope.outputs.regression_groups != ''
         with:
@@ -240,6 +247,19 @@ jobs:
             ${{ runner.temp }}/regression-report.json
             ${{ runner.temp }}/change-scope.json
           if-no-files-found: ignore
+
+  # Preserve the existing automatic AEON check name without running its tests twice.
+  aeon-status:
+    name: aeon regression suite
+    needs: regression
+    if: always() && !cancelled() && needs.regression.outputs.aeon_selected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify the primary gate that owns AEON tests
+        env:
+          RESULT: ${{ needs.regression.result }}
+        run: test "$RESULT" = success
 
   # LAB depends on nothing the build job produces, so it runs in parallel instead of on the
   # critical path: the Godot engine download/import/client tests and a separate pytest venv.

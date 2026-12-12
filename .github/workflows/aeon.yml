@@ -4,21 +4,9 @@ name: AEON
 # plain JavaScript, so the regression tests need no install step and run on a
 # bare Node runtime.
 #
-# This workflow exists so that every pull request touching AEON proves its
-# fix with the SAME command a reviewer can run locally:
-#
-#     cd apps/aeon && npm test
-#
+# Automatic AEON validation is owned by the Regression merge gate.
+# Keep this entry for explicit standalone diagnostics.
 on:
-  push:
-    branches: ['master']
-    paths:
-      - 'apps/aeon/**'
-      - '.github/workflows/aeon.yml'
-  pull_request:
-    paths:
-      - 'apps/aeon/**'
-      - '.github/workflows/aeon.yml'
   workflow_dispatch:
 
 permissions:
@@ -30,7 +18,7 @@ concurrency:
 
 jobs:
   aeon:
-    name: aeon regression suite
+    name: aeon manual regression suite
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
