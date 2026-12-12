@@ -1874,3 +1874,42 @@ nav .repo-link { display:block; padding:12px; color:inherit; text-underline-offs
 .group-view #list textarea { min-height:9em; resize:vertical; }
 .group-view #list form button { justify-self:start; }
 .group-view #list article { padding:16px; }
+
+
+/* Full-group workspace: extend existing guild cards and form controls. */
+.group-view #list { gap:16px; color:var(--ink); font-size:14px; line-height:1.7; }
+.group-view #list .group-filter { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px; padding:16px 20px; background:#eeefdf; border:1px solid var(--line); border-radius:10px; }
+.group-view .group-filter label { flex:1; max-width:360px; }
+.group-view .group-filter-count { color:var(--ink); font-size:13px; padding:9px 0; }
+.group-view #list form { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; background:#fdfbf2; border:1px solid #cbd3ba; border-radius:10px; box-shadow:0 3px 0 #dde2d0; }
+.group-view #list form :is(h3,p,button,label:has(textarea),label:has(input[name="title"])) { grid-column:1/-1; }
+.group-view #list form h3 { font-size:18px; font-weight:600; }
+.group-view #list :is(input,select,textarea) { min-height:44px; background:#fffdf5; font-size:14px; border-color:#bdc7ab; }
+.group-view #list label { font-size:13px; font-weight:500; }
+.group-view #list textarea { min-height:100px; line-height:1.7; }
+.group-view #list .primary,.group-view #list .outline { min-height:44px; font-size:14px; }
+.group-view #list > h3 { font-size:18px; padding-top:8px; }
+.group-view #list .group-order-card { border:1px solid #cbd3ba; border-radius:10px; background:#fdfbf2; box-shadow:0 3px 0 #dde2d0; padding:20px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+.group-order-heading { display:flex; align-items:start; gap:12px; justify-content:space-between; }
+.group-order-heading strong { font-size:17px; line-height:1.5; min-width:0; }
+.group-order-heading .tag { flex:none; font-size:12px; }
+.group-order-card small { color:#5f6f63; font-size:12px; }
+.group-order-route { color:var(--green); font-weight:600; }
+.group-order-acceptance { padding:12px; background:#eeefdf; border-radius:6px; }
+.group-progress { display:grid; gap:5px; color:#5f6f63; font-size:13px; }
+.group-progress progress { width:100%; height:8px; accent-color:var(--green); border:0; border-radius:999px; overflow:hidden; }
+.group-progress progress::-webkit-progress-bar { background:#e1e7d4; border-radius:999px; }
+.group-progress progress::-webkit-progress-value { background:var(--green); border-radius:999px; }
+.group-order-card .outline { align-self:start; }
+.group-view #list details { background:#fdfbf2; border:1px solid var(--line); padding:12px 16px; border-radius:10px; }
+.group-view #list details summary { cursor:pointer; font-weight:500; min-height:32px; }
+.group-view #list details ul { margin:8px 0 0; padding-left:20px; }
+.group-view #collaboration-feedback:empty,.group-view #collaboration-template:empty { display:none; }
+.group-view #collaboration-feedback:not(:empty) { padding:12px; border-left:3px solid var(--green); background:#eeefdf; border-radius:6px; }
+@media(max-width:760px) {
+  .group-view #list form { grid-template-columns:minmax(0,1fr); padding:16px; }
+  .group-view #list .group-order-card { padding:16px; }
+  .group-view #list .group-filter { padding:12px; }
+  .group-view #list .group-filter label { max-width:none; flex-basis:100%; }
+  .group-order-heading { flex-wrap:wrap; }
+}
