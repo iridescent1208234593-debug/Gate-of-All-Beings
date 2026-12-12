@@ -471,9 +471,9 @@ async function renderCollaboration() {
   const eventLabels = { create: "创建", publish: "发布", claim: "认领", progress: "进度",
     submit: "交付", accept: "验收", return: "退回" };
   list.innerHTML = `
-    <label>小组视图<select id="collaboration-group">
+    <div class="group-filter"><label>小组视图<select id="collaboration-group">
       <option value="">所有可见工单</option>${groupOptions(groups.data.filter((group) => admin || ownGroups.has(group.name)))}
-    </select></label>
+    </select></label><span class="group-filter-count">${visibleOrders.length} 份可见工单</span></div>
     ${incomingDraft && !(currentWorkflow && memberGroups.length) ? '<p>草稿仍在本页链接中。请使用已加入发起组的候选账号，并确认全组工单服务已启用。</p>' : ""}
     ${currentWorkflow && memberGroups.length ? `<form id="collaboration-create">
       <h3>新建工单</h3>
@@ -496,14 +496,14 @@ async function renderCollaboration() {
     </form>` : ""}
     <div id="collaboration-feedback" role="status"></div>
     <h3>工单</h3>
-    ${visibleOrders.map((order) => `<article class="notice">
-      <strong>${esc(order.title)}</strong> · ${labels[order.status]}
+    ${visibleOrders.map((order) => `<article class="group-order-card">
+      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${labels[order.status] || "未知状态"}</span></div>
       ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
-      <p>${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
-      <p>${esc(order.acceptance)}</p>
-      ${managed(order) ? `<p>进度 ${Number(order.progress) || 0}% ·
+      <p class="group-order-route">${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
+      <p class="group-order-acceptance">${esc(order.acceptance)}</p>
+      ${managed(order) ? `<div class="group-progress"><progress max="100" value="${Math.max(0, Math.min(100, Number(order.progress) || 0))}" aria-label="工单进度"></progress><p>进度 ${Number(order.progress) || 0}% ·
         ${order.assignee ? (order.assignee === viewer ? "由我认领" : "已认领") : "待认领"}
-        ${dueLabel(order)}</p>` : ""}
+        ${dueLabel(order)}</p></div>` : ""}
       ${eventsByOrder.has(order.id) ? `<details><summary>操作记录</summary><ul>
         ${eventsByOrder.get(order.id).map((entry) => `<li>${esc(eventLabels[entry.action] || entry.action)}
           ${entry.note ? " · " + esc(entry.note) : ""} · ${esc(new Date(entry.created_at).toLocaleString("zh-CN"))}</li>`).join("")}
@@ -734,7 +734,7 @@ function render() {
     rank: "每一笔，都算数。",
   }[view];
   $("#section-label").textContent =
-    view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
+    view === "collaboration" ? "GUILD WORKSPACE" : view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
   $("#toolbar").hidden = ["rank", "admin", "gallery", "collaboration"].includes(view);
   if (view === "collaboration" && (demo || user)) {
     void renderCollaboration();
