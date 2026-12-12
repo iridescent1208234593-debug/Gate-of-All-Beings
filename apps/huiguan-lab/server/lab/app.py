@@ -341,6 +341,13 @@ def create_app(lab: Lab) -> FastAPI:
 
     @app.get("/static/{name}")
     async def static(name: str):
+        if name in ("feedback.css", "feedback.js"):
+            shared_file = config_mod.SOURCE_ROOT.parents[1] / "packages" / "shared-ui" / name
+            if shared_file.is_file():
+                resp = FileResponse(shared_file, media_type=MIME.get(shared_file.suffix, "application/octet-stream"))
+                resp.headers["Cache-Control"] = "public, max-age=300"
+                resp.headers["X-Content-Type-Options"] = "nosniff"
+                return resp
         f = WEB_STATIC / "static" / name
         if not re.fullmatch(r"[a-z0-9._-]+", name) or not f.is_file():
             return Response(status_code=404)

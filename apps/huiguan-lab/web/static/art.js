@@ -15,7 +15,14 @@
   canvas.onpointerdown = e => { e.preventDefault(); drawing=true; canvas.setPointerCapture(e.pointerId); last=null; stroke(e); };
   canvas.onpointermove = e => { if (drawing) stroke(e); };
   canvas.onpointerup = canvas.onpointercancel = () => { drawing=false; last=null; };
-  $('clearDrawing').onclick = () => { if(confirm('清空当前画布？')) ctx.clearRect(0,0,canvas.width,canvas.height); };
+  $('clearDrawing').onclick = async () => {
+    if (await window.IridescentlyFeedback.confirm({
+      title: '清空画布？',
+      message: '清空当前画布？',
+      confirmText: '清空',
+      danger: true,
+    })) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
   async function upload(file, name) {
     if (!file) return;
     if (file.size > 8*1024*1024) { $('msg').textContent='图片超过 8 MB'; return; }

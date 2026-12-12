@@ -48,6 +48,47 @@
 			color: #d8c9a3;
 			line-height: 1.5;
 		}
+		.Collection-confirm {
+			max-width: min(400px, calc(100vw - 2rem));
+			width: 100%;
+			margin: auto;
+			padding: 1.25rem 1.4rem;
+			border: 1px solid rgba(122, 99, 60, 0.35);
+			border-radius: 12px;
+			background: #fffdf6;
+			color: var(--text, #3a3326);
+			box-shadow: 0 18px 42px rgba(42, 34, 22, 0.22);
+		}
+		.Collection-confirm::backdrop {
+			background: rgba(34, 28, 18, 0.45);
+		}
+		.Collection-confirm h3 {
+			margin: 0 0 0.5rem;
+			font-size: 1.05rem;
+		}
+		.Collection-confirm p {
+			margin: 0 0 1rem;
+			line-height: 1.55;
+		}
+		.Collection-confirm-actions {
+			display: flex;
+			justify-content: flex-end;
+			gap: 0.5rem;
+		}
+		.Collection-confirm-actions button {
+			padding: 0.4rem 0.9rem;
+			border-radius: 8px;
+			border: 1px solid rgba(122, 99, 60, 0.35);
+			background: transparent;
+			color: inherit;
+			cursor: pointer;
+			font: inherit;
+		}
+		.Collection-confirm-actions button[data-role="ok"] {
+			border-color: #a94438;
+			background: #a94438;
+			color: #fff;
+		}
 		.Collection-top h1 {
 			margin: 0;
 			font-size: 1.6rem;
@@ -379,7 +420,7 @@ await initializeSharedProgress();
 			return html`
 				<div class="Collection-total">
 					已收录 ${collectedSum} / ${totalSum}（${Math.round((totalSum ? collectedSum / totalSum : 0) * 100)}%）· 在爬塔中遇见敌人、事件、灵质空间、剧情与法宝即可解锁对应图鉴条目
-					<button class="ResetButton" onclick=${() => { if (confirm('确定清空全部收集记录？')) { resetCollection(); location.reload() } }}>重置收集</button>
+					<button class="ResetButton" onclick=${() => openResetConfirm()}>重置收集</button>
 				</div>
 				<div class="Collection-progress">${items}</div>
 				<div class="Collection-bonus">
@@ -389,6 +430,44 @@ await initializeSharedProgress();
 					${bonusNext}
 				</div>
 			`
+		}
+
+		function openResetConfirm() {
+			let dlg = document.getElementById('collection-reset-dialog')
+			if (!dlg) {
+				dlg = document.createElement('dialog')
+				dlg.id = 'collection-reset-dialog'
+				dlg.className = 'Collection-confirm'
+				dlg.setAttribute('aria-modal', 'true')
+				dlg.setAttribute('aria-labelledby', 'collection-reset-title')
+				dlg.setAttribute('aria-describedby', 'collection-reset-desc')
+				const heading = document.createElement('h3')
+				heading.id = 'collection-reset-title'
+				heading.textContent = '重置收集？'
+				const desc = document.createElement('p')
+				desc.id = 'collection-reset-desc'
+				desc.textContent = '确定清空全部收集记录？此操作不可撤销。'
+				const actions = document.createElement('div')
+				actions.className = 'Collection-confirm-actions'
+				const cancelBtn = document.createElement('button')
+				cancelBtn.type = 'button'
+				cancelBtn.textContent = '取消'
+				const okBtn = document.createElement('button')
+				okBtn.type = 'button'
+				okBtn.dataset.role = 'ok'
+				okBtn.textContent = '确认重置'
+				actions.append(cancelBtn, okBtn)
+				dlg.append(heading, desc, actions)
+				dlg.addEventListener('click', (ev) => {
+					if (ev.target !== dlg) return
+					const r = dlg.getBoundingClientRect()
+					if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) dlg.close()
+				})
+				cancelBtn.addEventListener('click', () => dlg.close())
+				okBtn.addEventListener('click', () => { dlg.close(); resetCollection(); location.reload() })
+				document.body.appendChild(dlg)
+			}
+			if (!dlg.open) dlg.showModal()
 		}
 
 		const CardsSection = () => {
