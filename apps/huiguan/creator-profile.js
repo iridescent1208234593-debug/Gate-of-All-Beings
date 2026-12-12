@@ -148,8 +148,13 @@
     const submit = button("保存共创档案", "submit");
     const review = button("重新读取公开内容");
     review.hidden = true;
-    review.addEventListener("click", () => {
-      if (!window.confirm("重新读取会舍弃当前未保存的更改，继续吗？")) return;
+    review.addEventListener("click", async () => {
+      if (!(await window.IridescentlyFeedback.confirm({
+        title: "重新读取公开内容？",
+        message: "重新读取会舍弃当前未保存的更改，继续吗？",
+        confirmText: "继续读取",
+        danger: true,
+      }))) return;
       delete root.dataset.ready;
       void load();
     });

@@ -7,6 +7,8 @@
 <title>西木会馆 · 配色海报</title>
 <meta name="description" content="西木会馆 · 配色海报 — 用中国古色与色环为你的角色定制双色水墨海报。">
 <link rel="stylesheet" href="/design-system/design-system.css?v=20261027z">
+<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261207">
+<script src="/design-system/ui/feedback.js?v=20261207" defer></script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -1433,8 +1435,8 @@ function initWheelPickers() {
 let charObjUrl = null;
 function handleCharFile(file) {
   if (!file) return;
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { alert('仅支持 JPG / PNG / WEBP 图片'); return; }
-  if (file.size > 8 * 1024 * 1024) { alert('图片不能超过 8MB'); return; }
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { window.IridescentlyFeedback.toast('仅支持 JPG / PNG / WEBP 图片', { tone: 'error' }); return; }
+  if (file.size > 8 * 1024 * 1024) { window.IridescentlyFeedback.toast('图片不能超过 8MB', { tone: 'error' }); return; }
   const rd = new FileReader();
   rd.onload = () => loadCharFromDataUrl(rd.result, file.name);
   rd.readAsDataURL(file);
@@ -1468,7 +1470,7 @@ function loadCharFromDataUrl(url, fname, placement) {
     draw(); updateOrderUI();
     if (window.queueDraftSave) queueDraftSave();
   };
-  img.onerror = () => alert('图片读取失败，请换一张试试');
+  img.onerror = () => window.IridescentlyFeedback.toast('图片读取失败，请换一张试试', { tone: 'error' });
   img.src = charObjUrl;
 }
 function removeCharImg() {
@@ -1767,18 +1769,23 @@ function renderPosterList() {
       '</div>';
     div.querySelector('[data-act="load"]').onclick = () => {
       try { applyState(JSON.parse(p.state_json)); queueDraftSave(); document.getElementById('posterTitle').value = p.title; }
-      catch (e) { alert('该海报无编辑状态快照，仅保存了图片'); }
+      catch (e) { window.IridescentlyFeedback.toast('该海报无编辑状态快照，仅保存了图片', { tone: 'info' }); }
     };
     div.querySelector('[data-act="del"]').onclick = async () => {
-      if (!confirm('删除海报「' + p.title + '」？（同时从画廊移除）')) return;
+      if (!(await window.IridescentlyFeedback.confirm({
+        title: '删除海报？',
+        message: '删除海报「' + p.title + '」？（同时从画廊移除）',
+        confirmText: '删除',
+        danger: true,
+      }))) return;
       await fetch('/api/posters/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }) });
       loadMyPosters();
     };
     div.querySelector('[data-act="pub"]').onclick = async () => {
       const r = await fetch('/api/posters/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, is_public: !p.is_public }) });
       const d = await r.json();
-      if (!d.ok) { alert(d.error || '操作失败'); return; }
-      if (d.is_public && d.review_status === 'pending') alert('已提交到同人画廊，审核员审核通过后就会显示～');
+      if (!d.ok) { window.IridescentlyFeedback.toast(d.error || '操作失败', { tone: 'error' }); return; }
+      if (d.is_public && d.review_status === 'pending') window.IridescentlyFeedback.toast('已提交到同人画廊，审核员审核通过后就会显示～', { tone: 'success' });
       loadMyPosters();
     };
     box.appendChild(div);
@@ -1827,10 +1834,15 @@ function loadUserSchemesHb() {
   }).catch(() => {});
 }
 
-function deleteUserSchemeHb(id, ev) {
+async function deleteUserSchemeHb(id, ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
-  if (!window.HB_USER) { alert('请先登录后再删除自己保存的配色'); return; }
-  if (!confirm('确定删除该配色吗？删除后不可恢复。')) return;
+  if (!window.HB_USER) { window.IridescentlyFeedback.toast('请先登录后再删除自己保存的配色', { tone: 'error' }); return; }
+  if (!(await window.IridescentlyFeedback.confirm({
+    title: '删除配色？',
+    message: '确定删除该配色吗？删除后不可恢复。',
+    confirmText: '删除',
+    danger: true,
+  }))) return;
   fetch('/api/color-schemes/delete', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1841,10 +1853,10 @@ function deleteUserSchemeHb(id, ev) {
       if (d && d.ok) {
         loadUserSchemesHb();
       } else {
-        alert((d && d.error) || '删除失败');
+        window.IridescentlyFeedback.toast((d && d.error) || '删除失败', { tone: 'error' });
       }
     })
-    .catch(() => alert('网络错误，删除失败'));
+    .catch(() => window.IridescentlyFeedback.toast('网络错误，删除失败', { tone: 'error' }));
 }
 loadUserSchemesHb();
 

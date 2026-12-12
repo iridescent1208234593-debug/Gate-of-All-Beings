@@ -36,6 +36,7 @@
 | 输入 | .qc-input/.qc-select/.qc-textarea | 表单 | 编辑/搜索 | 只读展示 |
 | 表格 | .qc-table | 结构化数据 | 成员/审核列表 | 少量键值用卡片 |
 | 弹窗 | .qc-modal | 覆盖交互 | 确认/编辑/删除 | 轻提示用 toast |
+| 共享反馈 | `IridescentlyFeedback`（`/design-system/ui/feedback.css` + `feedback.js`） | 异步确认/输入/轻提示 | `confirm()`、`prompt()`、`toast()` | 替代原生 `alert/confirm/prompt`；支持 `sessionId` 防竞态与 `aria-*` 语义 |
 | 横幅 | .qc-banner | 引导/公告 | 申请/入口 | 常规内容 |
 | 标题 | .qc-h2 | 区块标题 | 分节 | 页面主标题 |
 | 色板 | .qc-swatch / .qc-swatch-grid | 古色色板 | 配色选色 | 纯展示色卡 |
