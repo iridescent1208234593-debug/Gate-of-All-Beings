@@ -21,6 +21,7 @@ KEYS = {
     "full", "groups", "root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "gallery_engine",
     "npm_modules", "build_modules", "build_homepage", "build_site", "portal", "shell_tests",
     "huiguan_register", "domain_scan", "module_lifecycle", "lifecycle_modules",
+    "audit_root", "audit_gallery", "audit_cards",
     "cards_navigation", "real_navigation", "juling_navigation", "verify", "regression_groups", "lab", "reason",
 }
 
@@ -57,6 +58,39 @@ class ChangeScopeTests(unittest.TestCase):
         for flag in ("root_npm", "pnpm", "playwright", "pillow", "ffmpeg", "portal", "shell_tests", "juling_navigation", "lab"):
             self.assertEqual(values[flag], "false", flag)
         self.assertIn("selected groups: docs", output)
+        for flag in ("audit_root", "audit_gallery", "audit_cards"):
+            self.assertEqual(values[flag], "false", flag)
+
+    def test_guild_and_toy_paths_do_not_trigger_all_game_tests(self):
+        for path, group in (("apps/art-orders/project.mjs", "guild"),
+                            ("apps/bilibili-toy/src/toy-page.js", "toy")):
+            with self.subTest(group=group):
+                values, _ = self.scope(path)
+                self.assert_groups(values, group)
+                self.assertEqual(values["full"], "false")
+                self.assertEqual(values["regression_groups"], "tools")
+                self.assertEqual(values["build_modules"], "")
+                for flag in ("root_npm", "playwright", "lab", "audit_root", "audit_gallery", "audit_cards"):
+                    self.assertEqual(values[flag], "false", flag)
+
+    def test_audit_selects_the_affected_lockfile(self):
+        for path, selected in (
+            ("apps/cards/package-lock.json", {"audit_cards"}),
+            ("apps/www/gallery-engine/package-lock.json", {"audit_gallery"}),
+            ("package-lock.json", {"audit_root", "audit_gallery", "audit_cards"}),
+        ):
+            with self.subTest(path=path):
+                values, _ = self.scope(path)
+                self.assertEqual({flag for flag in ("audit_root", "audit_gallery", "audit_cards")
+                                  if values[flag] == "true"}, selected)
+
+    def test_scheduled_audit_does_not_build_or_run_regression(self):
+        completed = self.run_scope(ROOT, {"GITHUB_EVENT_NAME": "schedule"})
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        for entry in ("full=false", "groups=audit", "audit_root=true", "audit_gallery=true",
+                      "audit_cards=true", "lab=false", "root_npm=false"):
+            self.assertIn(entry, completed.stdout.splitlines())
+        self.assertIn("regression_groups=", completed.stdout.splitlines())
 
     def test_website_change_builds_only_the_homepage(self):
         values, _ = self.scope("apps/www/gallery/index.html")
