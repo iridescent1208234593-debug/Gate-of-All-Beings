@@ -84,7 +84,7 @@ class RegressionResultTests(unittest.TestCase):
             self.assertEqual(regression.main(), 0)
         self.assertEqual([command[1:] for command in commands], [["test", "--prefix", "apps/aeon"]])
 
-    def test_full_run_skips_aeon_suite_because_dedicated_workflow_covers_it(self):
+    def test_full_run_includes_aeon_suite_once(self):
         commands = []
 
         def record_check(results, name, command, **kwargs):
@@ -96,7 +96,7 @@ class RegressionResultTests(unittest.TestCase):
                 patch.object(regression, "run_check", side_effect=record_check), redirect_stdout(StringIO()):
             regression.main()
         self.assertTrue(commands)
-        self.assertFalse(any(cmd[-2:] == ["--prefix", "apps/aeon"] for cmd in commands))
+        self.assertEqual(sum(cmd[-2:] == ["--prefix", "apps/aeon"] for cmd in commands), 1)
 
     def test_workers_validation_and_parallel_huiguan_order(self):
         stderr = StringIO()

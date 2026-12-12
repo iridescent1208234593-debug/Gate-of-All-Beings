@@ -13,7 +13,7 @@
 # root config, workflows) selects everything.
 #
 # Groups and the groups they can reach:
-#   docs             only .md files (audits only)
+#   docs             only .md files (documentation validation only)
 #   www              apps/www/** (homepage build, gallery engine tests)
 #   cards            apps/cards/**
 #   aeon             apps/aeon/** (AEON suite and candidate)
@@ -27,6 +27,8 @@
 #   shell            apps/shell/** (all modules, portal routing, lifecycle)
 #   activation-core  apps/activation-core/** (pnpm project)
 #   lab              apps/huiguan-lab/** (separate `lab` job)
+#   guild            apps/art-orders/** (dedicated candidate workflow + shared tooling)
+#   toy              apps/bilibili-toy/** (package safety checks)
 #   tools            tools/**, services/**, packages/**, root config (full)
 # apps/activation-core/README.md is asserted by server-credentials.test.mjs and is
 # therefore not treated as documentation.
@@ -110,6 +112,8 @@ if [ "$diff_known" = true ] && [ "${#changed[@]}" -gt 0 ]; then
     case "$path" in
       apps/activation-core/README.md) add_group activation-core ;;
       *.md) add_group docs ;;
+      apps/art-orders/*) add_group guild ;;
+      apps/bilibili-toy/*) add_group toy ;;
       apps/www/*) add_group www ;;
       apps/cards/*) add_group cards ;;
       apps/aeon/*) add_group aeon ;;
@@ -143,6 +147,9 @@ playwright=false
 pillow=false
 ffmpeg=false
 gallery_engine=false
+audit_root=false
+audit_gallery=false
+audit_cards=false
 npm_modules=""
 build_modules=""
 build_homepage=false
@@ -164,7 +171,26 @@ append_module() { case " $npm_modules " in *" $1 "*) ;; *) npm_modules="${npm_mo
 append_build() { case " $build_modules " in " all "|*" $1 "*) ;; *) build_modules="${build_modules:+$build_modules }$1" ;; esac; }
 append_regression() { case " $regression_groups " in *" $1 "*) ;; *) regression_groups="${regression_groups:+$regression_groups,}$1" ;; esac; }
 
-if [ "$full" = true ]; then
+# Audit only changed audited manifests/lockfiles; manual and unknown scopes keep
+# all audits. A scheduled run audits all without building the applications.
+for path in "${changed[@]}"; do
+  case "$path" in
+    package.json|package-lock.json|packages/*/package.json|apps/world-map/package.json) audit_root=true ;;
+    apps/www/gallery-engine/package.json|apps/www/gallery-engine/package-lock.json) audit_gallery=true ;;
+    apps/cards/package.json|apps/cards/package-lock.json) audit_cards=true ;;
+  esac
+done
+if [ "${GITHUB_EVENT_NAME:-}" = schedule ] && [ -z "${CHANGE_SCOPE_FILES+set}" ]; then
+  full=false
+  groups=" audit "
+  reason="scheduled dependency audit only"
+  audit_root=true
+  audit_gallery=true
+  audit_cards=true
+elif [ "$full" = true ]; then
+  audit_root=true
+  audit_gallery=true
+  audit_cards=true
   groups=" all "
   root_npm=true
   pnpm=true
@@ -187,7 +213,7 @@ if [ "$full" = true ]; then
   verify="modules,homepage,site"
   regression_groups="all"
 elif [ "$groups" = " docs " ]; then
-  reason="documentation only: dependency audits only"
+  reason="documentation only: documentation validation only"
 else
   # Every code change also means the release/tooling contracts and the Python
   # syntax scan are cheap enough to keep.
@@ -321,7 +347,7 @@ fi
 
 skipped=""
 if [ "$full" != true ]; then
-  for group in www cards aeon slay juling huiguan lab management ecology softie world-map shell activation-core docs; do
+  for group in www cards aeon slay juling huiguan lab management ecology softie world-map shell activation-core guild toy docs; do
     has_group "$group" || skipped="${skipped:+$skipped,}$group"
   done
 fi
@@ -397,6 +423,9 @@ emit playwright "$playwright"
 emit pillow "$pillow"
 emit ffmpeg "$ffmpeg"
 emit gallery_engine "$gallery_engine"
+emit audit_root "$audit_root"
+emit audit_gallery "$audit_gallery"
+emit audit_cards "$audit_cards"
 emit npm_modules "$npm_modules"
 emit build_modules "$build_modules"
 emit build_homepage "$build_homepage"

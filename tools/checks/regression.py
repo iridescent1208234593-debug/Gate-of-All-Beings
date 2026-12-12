@@ -228,9 +228,8 @@ def main():
         # route/credential suites from the app directory, where its tsconfig path aliases resolve.
         if wants("activation-core"):
             run("activation-core", [npm, "test", "--prefix", "apps/activation-core"])
-        # AEON has its own dedicated workflow (.github/workflows/aeon.yml); only run it in
-        # regression.py when explicitly requested via --groups aeon to avoid duplicating ~53s on full runs.
-        if selected is not None and "aeon" in selected:
+        # The main gate owns AEON automatic validation, including fail-open/full runs.
+        if wants("aeon"):
             run("AEON regression and headless validation", [npm, "test", "--prefix", "apps/aeon"])
         if args.full:
             commands = []
