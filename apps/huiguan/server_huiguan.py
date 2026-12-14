@@ -122,6 +122,19 @@ GAME_SAVE_FILE = os.path.join(RUNTIME_DIR, "game_saves.json")
 # 用户信息本地数据库（SQLite）
 USER_DB = os.path.join(RUNTIME_DIR, "users.db")
 DB_LOCK = threading.Lock()
+# 加冕必须先检查身份、再写入；用独立锁把整段串行化。不能复用 DB_LOCK：
+# _get_honor / _set_user_cols 内部还会再次获取 DB_LOCK，复用会造成自锁。
+# 会馆当前由单进程 ThreadingHTTPServer 提供服务；若改为多进程，需改用数据库事务或唯一约束。
+HONOR_CLAIM_LOCK = threading.Lock()
+
+
+def _honor_claim_locked(method):
+    """加冕是低频操作；同一时刻只处理一个请求，避免检查与写入交错。"""
+    @wraps(method)
+    def wrapper(*args, **kwargs):
+        with HONOR_CLAIM_LOCK:
+            return method(*args, **kwargs)
+    return wrapper
 
 # 罗小黑战记世界观库（只读直查）；大型素材目录由部署环境单独提供。
 WV_ROOT_DIR = str(source_asset_dir("罗小黑战记数据库"))
@@ -4582,6 +4595,7 @@ class Handler(BaseStaticHandler):
         self._set_user_cols(ident, edit_role="scribe")
         self._json(200, {"ok": True, "group_qq": GROUP_QQ, "msg": "验证成功，你已成为编辑！"})
 
+    @_honor_claim_locked
     def _api_honor_claim(self):
         ident = self._require_ident()
         if not ident:
@@ -4593,6 +4607,9 @@ class Handler(BaseStaticHandler):
         if honor not in ("elder_honor", "yaowang"):
             self._json(400, {"error": "参数错误"}); return
         cur = self._get_honor(ident)
+        # 加冕是一次性动作；重复提交会覆盖已有别称与理由，改名必须另走人工处理。
+        if honor == "yaowang" and cur["honor_kind"] == "yaowang":
+            self._json(409, {"error": "你已经是妖王，不能重复加冕；如需修改别称，请联系馆长处理。"}); return
         if cur["honor_pending"]:
             self._json(409, {"error": "你已有一份待审核的妖王申请，请耐心等待"}); return
         if honor == "elder_honor":
