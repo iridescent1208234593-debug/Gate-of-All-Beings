@@ -139,12 +139,12 @@ class HonorClaimTest(unittest.TestCase):
                 "SELECT COUNT(*) FROM honor_requests WHERE uid=? AND status='pending'",
                 (str(user.get("user_id")),)).fetchone()[0]
             audit = conn.execute(
-                "SELECT request_type, status, old_alias, old_reason FROM honor_requests "
-                "WHERE uid=? ORDER BY id DESC LIMIT 1",
+                "SELECT request_type, status, old_alias, old_reason, reviewed_by_kind, reviewed_by_uid "
+                "FROM honor_requests WHERE uid=? ORDER BY id DESC LIMIT 1",
                 (str(user.get("user_id")),)).fetchone()
         self.assertEqual(row, ("yaowang", "旧别称", old_reason))
         self.assertEqual(pending, 0)
-        self.assertEqual(audit, ("claim", "approved", "", ""))
+        self.assertEqual(audit, ("claim", "approved", "", "", "", ""))
 
     def test_short_reason_still_enters_manual_review(self):
         client = self.client_for("yaowang_pending")

@@ -4662,13 +4662,13 @@ class Handler(BaseStaticHandler):
             with DB_LOCK:
                 conn = db()
                 self._write_honor(conn, ident, "yaowang", alias, reason)
-                # 自动通过也留一条已处理记录，馆长后续能查到旧值和新值。
+                # 自动通过也留一条已处理记录；没有人类审核人，reviewed_by_* 留空。
                 conn.execute(
                     "INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, request_type, "
                     "old_alias, old_reason, status, reviewed_by_kind, reviewed_by_uid, reviewed_at, created_at) "
-                    "VALUES (?,?,?,?,?,?, 'claim', ?, ?, 'approved', ?, ?, ?, ?)",
+                    "VALUES (?,?,?,?,?,?, 'claim', ?, ?, 'approved', '', '', ?, ?)",
                     (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason,
-                     cur["honor_alias"], cur["honor_reason"], ident["kind"], str(ident["uid"]), now, now))
+                     cur["honor_alias"], cur["honor_reason"], now, now))
                 conn.commit()
                 conn.close()
             self._json(200, {"ok": True, "status": "approved", "honor": honor, "alias": alias, "remind_group": True,
