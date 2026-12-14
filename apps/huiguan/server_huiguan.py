@@ -122,14 +122,14 @@ GAME_SAVE_FILE = os.path.join(RUNTIME_DIR, "game_saves.json")
 # 用户信息本地数据库（SQLite）
 USER_DB = os.path.join(RUNTIME_DIR, "users.db")
 DB_LOCK = threading.Lock()
-# 加冕必须先检查身份、再写入；用独立锁把整段串行化。不能复用 DB_LOCK：
+# 加冕、改名和馆长审核都必须先检查身份、再写入；用独立锁把整段串行化。不能复用 DB_LOCK：
 # _get_honor / _set_user_cols 内部还会再次获取 DB_LOCK，复用会造成自锁。
 # 会馆当前由单进程 ThreadingHTTPServer 提供服务；若改为多进程，需改用数据库事务或唯一约束。
 HONOR_CLAIM_LOCK = threading.Lock()
 
 
 def _honor_claim_locked(method):
-    """加冕是低频操作；同一时刻只处理一个请求，避免检查与写入交错。"""
+    """头衔变更是低频操作；同一时刻只处理一个请求，避免检查与写入交错。"""
     @wraps(method)
     def wrapper(*args, **kwargs):
         with HONOR_CLAIM_LOCK:
@@ -779,10 +779,29 @@ def init_user_db():
                 honor_kind TEXT NOT NULL,
                 alias TEXT DEFAULT '',
                 reason TEXT DEFAULT '',
+                request_type TEXT NOT NULL DEFAULT 'claim',
+                old_alias TEXT DEFAULT '',
+                old_reason TEXT DEFAULT '',
+                reviewed_by_kind TEXT DEFAULT '',
+                reviewed_by_uid TEXT DEFAULT '',
+                reviewed_at TEXT DEFAULT '',
                 status TEXT DEFAULT 'pending',
                 created_at TEXT
             )
         """)
+        # 旧库只补列、不重建表：历史待审行按 claim 读取，旧程序仍能按原列工作。
+        for col, definition in (
+            ("request_type", "TEXT NOT NULL DEFAULT 'claim'"),
+            ("old_alias", "TEXT DEFAULT ''"),
+            ("old_reason", "TEXT DEFAULT ''"),
+            ("reviewed_by_kind", "TEXT DEFAULT ''"),
+            ("reviewed_by_uid", "TEXT DEFAULT ''"),
+            ("reviewed_at", "TEXT DEFAULT ''"),
+        ):
+            try:
+                conn.execute(f"ALTER TABLE honor_requests ADD COLUMN {col} {definition}")
+            except Exception:
+                pass
         # 官方角色同人图廊（公开）：图 / 点赞 / 评论
         conn.execute("""
             CREATE TABLE IF NOT EXISTS official_fanart (
@@ -2494,6 +2513,8 @@ class Handler(BaseStaticHandler):
             return self._api_editor_code()
         if path == "/api/honor/claim":
             return self._api_honor_claim()
+        if path == "/api/honor/rename":
+            return self._api_honor_rename()
         if path == "/api/admin/honor/decide":
             return self._api_admin_honor_decide()
         if path == "/api/official/fanart/upload":
@@ -4565,15 +4586,31 @@ class Handler(BaseStaticHandler):
         with DB_LOCK:
             conn = db()
             if ident["kind"] == "local":
-                row = conn.execute("SELECT honor_kind, honor_alias FROM local_users WHERE uid=?", (ident["uid"],)).fetchone()
+                row = conn.execute("SELECT honor_kind, honor_alias, honor_reason FROM local_users WHERE uid=?",
+                                   (ident["uid"],)).fetchone()
             else:
-                row = conn.execute("SELECT honor_kind, honor_alias FROM user_flags WHERE kind='usso' AND uid=?", (ident["uid"],)).fetchone()
-            pend = conn.execute("SELECT 1 FROM honor_requests WHERE kind=? AND uid=? AND status='pending' LIMIT 1",
-                                (ident["kind"], ident["uid"])).fetchone()
+                row = conn.execute("SELECT honor_kind, honor_alias, honor_reason FROM user_flags "
+                                   "WHERE kind='usso' AND uid=?", (ident["uid"],)).fetchone()
+            pend = conn.execute("SELECT request_type FROM honor_requests WHERE kind=? AND uid=? AND status='pending' "
+                                "LIMIT 1", (ident["kind"], ident["uid"])).fetchone()
             conn.close()
         return {"honor_kind": (row["honor_kind"] if row else "") or "",
                 "honor_alias": (row["honor_alias"] if row else "") or "",
-                "honor_pending": bool(pend)}
+                "honor_reason": (row["honor_reason"] if row else "") or "",
+                "honor_pending": bool(pend),
+                "honor_pending_type": ((pend["request_type"] or "claim") if pend else "")}
+
+    def _write_honor(self, conn, ident, honor_kind, alias, reason):
+        """在调用方的事务里写头衔；不自己取锁，避免和 DB_LOCK 自锁。"""
+        if ident["kind"] == "local":
+            conn.execute("UPDATE local_users SET honor_kind=?, honor_alias=?, honor_reason=? WHERE uid=?",
+                         (honor_kind, alias, reason, ident["uid"]))
+        else:
+            conn.execute(
+                "INSERT INTO user_flags (kind, uid, honor_kind, honor_alias, honor_reason) VALUES ('usso',?,?,?,?) "
+                "ON CONFLICT(kind, uid) DO UPDATE SET honor_kind=excluded.honor_kind, "
+                "honor_alias=excluded.honor_alias, honor_reason=excluded.honor_reason",
+                (ident["uid"], honor_kind, alias, reason))
 
     def _api_editor_code(self):
         ident = self._require_ident()
@@ -4611,7 +4648,7 @@ class Handler(BaseStaticHandler):
         if honor == "yaowang" and cur["honor_kind"] == "yaowang":
             self._json(409, {"error": "你已经是妖王，不能重复加冕；如需修改别称，请联系馆长处理。"}); return
         if cur["honor_pending"]:
-            self._json(409, {"error": "你已有一份待审核的妖王申请，请耐心等待"}); return
+            self._json(409, {"error": "你已有一份待审核的头衔申请，请耐心等待"}); return
         if honor == "elder_honor":
             self._set_user_cols(ident, honor_kind="elder_honor", honor_alias="", honor_reason="")
             self._json(200, {"ok": True, "status": "approved", "honor": honor, "remind_group": True,
@@ -4620,49 +4657,113 @@ class Handler(BaseStaticHandler):
         alias = re.sub(r"[\x00-\x1f<>\"'&]", "", str(body.get("alias") or "")).strip()[:8]
         if len(reason) < 2:
             self._json(400, {"error": "请写下你为什么是妖王～（至少 2 个字）"}); return
+        now = now_iso()
         if len(reason) > YAOWANG_AUTO_MIN_CHARS:
-            self._set_user_cols(ident, honor_kind="yaowang", honor_alias=alias, honor_reason=reason)
+            with DB_LOCK:
+                conn = db()
+                self._write_honor(conn, ident, "yaowang", alias, reason)
+                # 自动通过也留一条已处理记录，馆长后续能查到旧值和新值。
+                conn.execute(
+                    "INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, request_type, "
+                    "old_alias, old_reason, status, reviewed_by_kind, reviewed_by_uid, reviewed_at, created_at) "
+                    "VALUES (?,?,?,?,?,?, 'claim', ?, ?, 'approved', ?, ?, ?, ?)",
+                    (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason,
+                     cur["honor_alias"], cur["honor_reason"], ident["kind"], str(ident["uid"]), now, now))
+                conn.commit()
+                conn.close()
             self._json(200, {"ok": True, "status": "approved", "honor": honor, "alias": alias, "remind_group": True,
                              "group_qq": GROUP_QQ, "msg": "妖王加冕成功"}); return
         with DB_LOCK:
             conn = db()
-            conn.execute("INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, status, created_at) "
-                         "VALUES (?,?,?,?,?,?, 'pending', ?)",
-                         (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason, now_iso()))
+            conn.execute("INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, request_type, "
+                         "old_alias, old_reason, status, created_at) "
+                         "VALUES (?,?,?,?,?,?, 'claim', ?, ?, 'pending', ?)",
+                         (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason,
+                          cur["honor_alias"], cur["honor_reason"], now))
             conn.commit()
             conn.close()
         self._json(200, {"ok": True, "status": "pending", "honor": honor, "remind_group": False,
                          "msg": "自述不足 50 字，已提交馆长审核"})
+
+    @_honor_claim_locked
+    def _api_honor_rename(self):
+        """已是妖王后的改名申请；无论理由多长都进入馆长审核，不直接覆盖。"""
+        ident = self._require_ident()
+        if not ident:
+            return
+        body = self._read_json() or {}
+        reason = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(body.get("reason") or "")).strip()[:300]
+        alias = re.sub(r"[\x00-\x1f<>\"'&]", "", str(body.get("alias") or "")).strip()[:8]
+        if not alias:
+            self._json(400, {"error": "请填写新的妖王别称（8 字内）"}); return
+        if len(reason) < 2:
+            self._json(400, {"error": "请写下改名的理由～（至少 2 个字）"}); return
+        cur = self._get_honor(ident)
+        if cur["honor_kind"] != "yaowang":
+            self._json(409, {"error": "只有妖王可以申请改名"}); return
+        if cur["honor_pending"]:
+            self._json(409, {"error": "你已有一份待审核的头衔申请，请耐心等待"}); return
+        with DB_LOCK:
+            conn = db()
+            conn.execute("INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, request_type, "
+                         "old_alias, old_reason, status, created_at) "
+                         "VALUES (?,?,?,?,?,?, 'rename', ?, ?, 'pending', ?)",
+                         (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason,
+                          cur["honor_alias"], cur["honor_reason"], now_iso()))
+            conn.commit()
+            conn.close()
+        self._json(200, {"ok": True, "status": "pending", "honor": "yaowang", "alias": alias,
+                         "msg": "改名申请已提交，等待馆长审核"})
 
     def _api_admin_honor_requests(self):
         if not self._require_admin():
             return
         conn = db()
         rows = [dict(r) for r in conn.execute(
-            "SELECT id, kind, uid, name, honor_kind, alias, reason, created_at FROM honor_requests "
-            "WHERE status='pending' ORDER BY id")]
+            "SELECT id, kind, uid, name, honor_kind, alias, reason, request_type, old_alias, old_reason, created_at "
+            "FROM honor_requests WHERE status='pending' ORDER BY id")]
         conn.close()
         self._json(200, {"requests": rows})
 
+    @_honor_claim_locked
     def _api_admin_honor_decide(self):
-        if not self._require_admin():
+        admin = self._require_admin()
+        if not admin:
             return
         body = self._read_json()
         if body is None:
             return
         approve = bool(body.get("approve"))
+        now = now_iso()
         with DB_LOCK:
             conn = db()
             row = conn.execute("SELECT * FROM honor_requests WHERE id=? AND status='pending'", (body.get("id"),)).fetchone()
-            conn.close()
-        if not row:
-            self._json(404, {"error": "申请不存在或已处理"}); return
-        if approve:
-            self._set_user_cols({"kind": row["kind"], "uid": row["uid"]}, honor_kind=row["honor_kind"],
-                                honor_alias=row["alias"] or "", honor_reason=row["reason"] or "")
-        with DB_LOCK:
-            conn = db()
-            conn.execute("UPDATE honor_requests SET status=? WHERE id=?", ("approved" if approve else "rejected", row["id"]))
+            if not row:
+                conn.close()
+                self._json(404, {"error": "申请不存在或已处理"}); return
+            request_type = (row["request_type"] or "claim")
+            if approve:
+                target = {"kind": row["kind"], "uid": row["uid"]}
+                if request_type == "rename":
+                    if row["kind"] == "local":
+                        current = conn.execute("SELECT honor_kind FROM local_users WHERE uid=?", (row["uid"],)).fetchone()
+                    else:
+                        current = conn.execute("SELECT honor_kind FROM user_flags WHERE kind='usso' AND uid=?",
+                                               (row["uid"],)).fetchone()
+                    if not current or current["honor_kind"] != "yaowang":
+                        conn.close()
+                        self._json(409, {"error": "该用户当前不是妖王，改名申请已失效"}); return
+                    self._write_honor(conn, target, "yaowang", row["alias"] or "", row["reason"] or "")
+                else:
+                    self._write_honor(conn, target, row["honor_kind"], row["alias"] or "", row["reason"] or "")
+            updated = conn.execute(
+                "UPDATE honor_requests SET status=?, reviewed_by_kind=?, reviewed_by_uid=?, reviewed_at=? "
+                "WHERE id=? AND status='pending'",
+                ("approved" if approve else "rejected", admin["kind"], str(admin["uid"]), now, row["id"])).rowcount
+            if updated != 1:
+                conn.rollback()
+                conn.close()
+                self._json(409, {"error": "申请已被处理"}); return
             conn.commit()
             conn.close()
         self._json(200, {"ok": True})

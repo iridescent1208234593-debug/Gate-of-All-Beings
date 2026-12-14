@@ -2131,9 +2131,17 @@ function renderRoleLine() {
   } else if (r === 'elder') {
     el.innerHTML = '当前身份：<strong>长老</strong>（御灵系可选 2 系 · 年龄上限 1500 岁）';
   } else if (hl) {
-    el.innerHTML = '当前身份：<strong>' + escapeHtml(hl) + '</strong>（御灵系可选 2 系 · 年龄上限 1500 岁）';
+    const pending = currentUser.honor_pending
+      ? (currentUser.honor_pending_type === 'rename' ? ' · 改名审核中' : ' · 申请审核中')
+      : '';
+    const rename = currentUser.honor_kind === 'yaowang' && !currentUser.honor_pending
+      ? ' <button type="button" class="btn-elder-apply" onclick="openHonorRename()">申请改名</button>'
+      : '';
+    el.innerHTML = '当前身份：<strong>' + escapeHtml(hl) + '</strong>（御灵系可选 2 系 · 年龄上限 1500 岁）'
+      + pending + rename;
   } else if (currentUser.honor_pending) {
-    el.innerHTML = '当前身份：<strong>执行者</strong>（御灵系可选 2 系 · 年龄上限 450 岁）· 妖王申请审核中';
+    const pending = currentUser.honor_pending_type === 'rename' ? '妖王改名审核中' : '妖王申请审核中';
+    el.innerHTML = '当前身份：<strong>执行者</strong>（御灵系可选 2 系 · 年龄上限 450 岁）· ' + pending;
   } else if (currentUser.elder_pending) {
     el.innerHTML = '当前身份：<strong>执行者</strong>（御灵系可选 2 系 · 年龄上限 450 岁）· 长老申请审核中';
   } else {
@@ -2213,6 +2221,37 @@ async function claimHonor(honor, extra, done) {
     }
     applyLimits();
   } catch (e) { showToast('error', '⚠ 网络错误，请稍后再试', 5000); }
+}
+async function openHonorRename() {
+  const alias = await window.IridescentlyFeedback.prompt({
+    title: '申请妖王改名',
+    message: '新的妖王别称（8 字内）：',
+    placeholder: currentUser.honor_alias || '例如：北境妖王',
+  });
+  if (alias === null) return;
+  const newAlias = alias.trim();
+  if (!newAlias) { showToast('error', '新别称不能为空', 3500); return; }
+  if ([...newAlias].length > 8) { showToast('error', '妖王别称最多 8 个字', 3500); return; }
+  const reason = await window.IridescentlyFeedback.prompt({
+    title: '申请妖王改名',
+    message: '为什么要改这个别称？（至少 2 个字）：',
+    placeholder: '写写新的威名、领地或传说……',
+  });
+  if (reason === null) return;
+  const newReason = reason.trim();
+  if ([...newReason].length < 2) { showToast('error', '请写下改名的理由～（至少 2 个字）', 3500); return; }
+  try {
+    const r = await fetch('/api/honor/rename', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alias: newAlias, reason: newReason }),
+    });
+    const d = await r.json();
+    if (!d.ok) { showToast('error', '⚠ ' + (d.error || '改名申请提交失败'), 5000); return; }
+    currentUser.honor_pending = true;
+    currentUser.honor_pending_type = 'rename';
+    showToast('success', '✔ 改名申请已提交，等待馆长审核。通过前原别称不变。', 6000);
+    renderRoleLine();
+  } catch (e) { showToast('error', '⚠ 网络错误，改名申请未提交', 5000); }
 }
 async function applyElder() {
   if (!(await window.IridescentlyFeedback.confirm({
