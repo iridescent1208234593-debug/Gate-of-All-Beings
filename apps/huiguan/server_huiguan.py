@@ -122,6 +122,10 @@ GAME_SAVE_FILE = os.path.join(RUNTIME_DIR, "game_saves.json")
 # 用户信息本地数据库（SQLite）
 USER_DB = os.path.join(RUNTIME_DIR, "users.db")
 DB_LOCK = threading.Lock()
+# 加冕必须先检查身份、再写入；用独立锁把整段串行化。不能复用 DB_LOCK：
+# _get_honor / _set_user_cols 内部还会再次获取 DB_LOCK，复用会造成自锁。
+# 会馆当前由单进程 ThreadingHTTPServer 提供服务；若改为多进程，需改用数据库事务或唯一约束。
+HONOR_CLAIM_LOCK = threading.Lock()
 
 # 罗小黑战记世界观库（只读直查）；大型素材目录由部署环境单独提供。
 WV_ROOT_DIR = str(source_asset_dir("罗小黑战记数据库"))
@@ -4592,30 +4596,34 @@ class Handler(BaseStaticHandler):
         honor = body.get("honor")
         if honor not in ("elder_honor", "yaowang"):
             self._json(400, {"error": "参数错误"}); return
-        cur = self._get_honor(ident)
-        if cur["honor_pending"]:
-            self._json(409, {"error": "你已有一份待审核的妖王申请，请耐心等待"}); return
-        if honor == "elder_honor":
-            self._set_user_cols(ident, honor_kind="elder_honor", honor_alias="", honor_reason="")
-            self._json(200, {"ok": True, "status": "approved", "honor": honor, "remind_group": True,
-                             "group_qq": GROUP_QQ, "msg": "已成为荣誉长老"}); return
-        reason = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(body.get("reason") or "")).strip()[:300]
-        alias = re.sub(r"[\x00-\x1f<>\"'&]", "", str(body.get("alias") or "")).strip()[:8]
-        if len(reason) < 2:
-            self._json(400, {"error": "请写下你为什么是妖王～（至少 2 个字）"}); return
-        if len(reason) > YAOWANG_AUTO_MIN_CHARS:
-            self._set_user_cols(ident, honor_kind="yaowang", honor_alias=alias, honor_reason=reason)
-            self._json(200, {"ok": True, "status": "approved", "honor": honor, "alias": alias, "remind_group": True,
-                             "group_qq": GROUP_QQ, "msg": "妖王加冕成功"}); return
-        with DB_LOCK:
-            conn = db()
-            conn.execute("INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, status, created_at) "
-                         "VALUES (?,?,?,?,?,?, 'pending', ?)",
-                         (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason, now_iso()))
-            conn.commit()
-            conn.close()
-        self._json(200, {"ok": True, "status": "pending", "honor": honor, "remind_group": False,
-                         "msg": "自述不足 50 字，已提交馆长审核"})
+        with HONOR_CLAIM_LOCK:
+            cur = self._get_honor(ident)
+            # 加冕是一次性动作；重复提交会覆盖已有别称与理由，改名必须另走人工处理。
+            if honor == "yaowang" and cur["honor_kind"] == "yaowang":
+                self._json(409, {"error": "你已经是妖王，不能重复加冕；如需修改别称，请联系馆长处理。"}); return
+            if cur["honor_pending"]:
+                self._json(409, {"error": "你已有一份待审核的妖王申请，请耐心等待"}); return
+            if honor == "elder_honor":
+                self._set_user_cols(ident, honor_kind="elder_honor", honor_alias="", honor_reason="")
+                self._json(200, {"ok": True, "status": "approved", "honor": honor, "remind_group": True,
+                                 "group_qq": GROUP_QQ, "msg": "已成为荣誉长老"}); return
+            reason = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(body.get("reason") or "")).strip()[:300]
+            alias = re.sub(r"[\x00-\x1f<>\"'&]", "", str(body.get("alias") or "")).strip()[:8]
+            if len(reason) < 2:
+                self._json(400, {"error": "请写下你为什么是妖王～（至少 2 个字）"}); return
+            if len(reason) > YAOWANG_AUTO_MIN_CHARS:
+                self._set_user_cols(ident, honor_kind="yaowang", honor_alias=alias, honor_reason=reason)
+                self._json(200, {"ok": True, "status": "approved", "honor": honor, "alias": alias, "remind_group": True,
+                                 "group_qq": GROUP_QQ, "msg": "妖王加冕成功"}); return
+            with DB_LOCK:
+                conn = db()
+                conn.execute("INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, status, created_at) "
+                             "VALUES (?,?,?,?,?,?, 'pending', ?)",
+                             (ident["kind"], ident["uid"], ident["nickname"], "yaowang", alias, reason, now_iso()))
+                conn.commit()
+                conn.close()
+            self._json(200, {"ok": True, "status": "pending", "honor": honor, "remind_group": False,
+                             "msg": "自述不足 50 字，已提交馆长审核"})
 
     def _api_admin_honor_requests(self):
         if not self._require_admin():
