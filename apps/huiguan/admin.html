@@ -150,7 +150,7 @@
   </section>
   <h2 style="margin:30px 0 12px;font-size:16px;letter-spacing:2px;">长老申请</h2>
   <div id="reqBox"><div class="state-box" style="margin-top:0;">加载中…</div></div>
-  <h2 style="margin:30px 0 12px;font-size:16px;letter-spacing:2px;">妖王申请（自述不足 50 字）</h2>
+  <h2 style="margin:30px 0 12px;font-size:16px;letter-spacing:2px;">妖王 / 改名申请</h2>
   <div id="honorBox"><div class="state-box" style="margin-top:0;">加载中…</div></div>
   <h2 style="margin:30px 0 12px;font-size:16px;letter-spacing:2px;">补充审核</h2>
   <div id="suppBox"><div class="state-box" style="margin-top:0;">加载中…</div></div>
@@ -291,21 +291,31 @@ async function loadHonorRequests() {
     const d = await r.json();
     if (!r.ok) { box.innerHTML = ''; return; }
     const reqs = d.requests || [];
-    if (!reqs.length) { box.innerHTML = '<div class="state-box" style="margin-top:0;">暂无待审的妖王申请。</div>'; return; }
-    box.innerHTML = reqs.map(q => `
+    if (!reqs.length) { box.innerHTML = '<div class="state-box" style="margin-top:0;">暂无待审的妖王或改名申请。</div>'; return; }
+    box.innerHTML = reqs.map(q => {
+      const rename = q.request_type === 'rename';
+      const detail = rename
+        ? `旧理由：${q.old_reason || '—'}；新理由：${q.reason || ''}`
+        : (q.reason || '');
+      return `
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--border);border-radius:6px;margin-bottom:8px;">
         <strong>${escapeHtml(q.name || q.uid)}</strong>
         <span class="dim">${q.kind === 'local' ? '站内' : 'USSO'} · ${fmtTime(q.created_at)}</span>
-        <span class="tag local">别称：${escapeHtml(q.alias || '妖王（默认）')}</span>
-        <span class="dim" style="flex:1;min-width:200px;">${escapeHtml(q.reason || '')}</span>
-        <button class="op" data-queue="honor" data-request-id="${escapeHtml(q.id)}" data-approve="true">加冕</button>
-        <button class="op danger" data-queue="honor" data-request-id="${escapeHtml(q.id)}" data-approve="false">驳回</button>
-      </div>`).join('');
+        <span class="tag local">${rename ? '改名' : '加冕'}</span>
+        <span class="tag local">${rename
+          ? `旧别称：${escapeHtml(q.old_alias || '妖王（默认）')} → 新别称：${escapeHtml(q.alias || '妖王（默认）')}`
+          : `别称：${escapeHtml(q.alias || '妖王（默认）')}`}</span>
+        <span class="dim" style="flex:1;min-width:200px;">${escapeHtml(detail)}</span>
+        <button class="op" data-queue="honor" data-request-id="${escapeHtml(q.id)}" data-request-type="${rename ? 'rename' : 'claim'}" data-approve="true">${rename ? '通过改名' : '加冕'}</button>
+        <button class="op danger" data-queue="honor" data-request-id="${escapeHtml(q.id)}" data-request-type="${rename ? 'rename' : 'claim'}" data-approve="false">驳回</button>
+      </div>`;
+    }).join('');
   } catch(e) { box.innerHTML = ''; }
 }
-async function decideHonor(id, approve) {
-  const verb = approve ? '加冕' : '驳回';
-  if (!await IridescentlyFeedback.confirmDialog({ title: '妖王申请', message: `确定要${verb}该妖王申请吗？`, confirmText: verb, danger: !approve })) return;
+async function decideHonor(id, approve, requestType) {
+  const rename = requestType === 'rename';
+  const verb = approve ? (rename ? '通过改名' : '加冕') : '驳回';
+  if (!await IridescentlyFeedback.confirmDialog({ title: rename ? '妖王改名申请' : '妖王申请', message: `确定要${verb}该${rename ? '改名' : '妖王'}申请吗？`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/honor/decide', { id, approve })) loadHonorRequests();
 }
 
@@ -406,13 +416,13 @@ function bindQueueActions(root) {
   root.addEventListener('click', event => {
     const button = event.target.closest('button[data-queue]');
     if (!button) return;
-    const { queue, requestId, approve, requestRole } = button.dataset;
+    const { queue, requestId, approve, requestRole, requestType } = button.dataset;
     const id = Number(requestId);
     if (!Number.isSafeInteger(id) || id < 1 || (approve !== 'true' && approve !== 'false')) return;
     const accepted = approve === 'true';
     switch (queue) {
       case 'elder': return decideReq(id, accepted);
-      case 'honor': return decideHonor(id, accepted);
+      case 'honor': return decideHonor(id, accepted, requestType);
       case 'supplement': return decideSupplement(id, accepted);
       case 'scribe': return decideScribe(id, accepted, requestRole === 'fan_reviewer' ? 'fan_reviewer' : 'scribe');
       case 'exempt': return decideExempt(id, accepted);
