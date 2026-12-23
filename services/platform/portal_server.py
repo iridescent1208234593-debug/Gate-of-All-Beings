@@ -250,6 +250,9 @@ def route(host, path):
         return RedirectHandler, {"location": "/art-orders/"}
     if re.fullmatch(r"/art-orders/(?:index\.html|app\.js|style\.css|config\.js|project\.(?:html|css|mjs)|assets/fonts/(?:fonts\.css|[0-9a-f]{16}\.woff2))?", p):
         return StaticHandler, {"root": str(CODE_ROOT / "apps" / "art-orders"), "strip": "/art-orders"}
+    # The desk is available on several hosts. Only reuse the two public hall marks.
+    if p in ("/art-orders/favicon.png", "/art-orders/assets/ximu-white.png"):
+        return StaticHandler, {"root": str(CODE_ROOT / "apps" / "huiguan"), "strip": "/art-orders"}
     # Same-origin on every host, so each game (zszm, spirit, huiguan, main site) can reach it.
     if p.startswith('/api/progress/'):
         return ProgressHandler, {}

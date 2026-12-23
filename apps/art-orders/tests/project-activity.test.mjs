@@ -18,7 +18,9 @@ test("members see issues, review, integration and release as separate states", (
   assert.equal(entry("pulls", row).status, "已关闭，未合入");
   const merged = entry("pulls", {...row, merged_at:"2026-12-01"});
   assert.equal(merged.status, "已合入主线");
-  assert.equal(merged.title, "修复（cards） · 修正费用");
+  assert.equal(merged.title, "修复（众生牌录） · 修正费用");
+  assert.equal(entry("issues", {...row,title:"feat(shared-ui): 调整手机入口"}).title, "新增（通用界面） · 调整手机入口");
+  assert.equal(entry("issues", {...row,title:"原始标题"}).title, "原始标题");
   assert.match(merged.url, /Gate-of-All-Beings\/pull\/12$/);
   assert.equal(entry("releases", {draft:true, tag_name:"test"}), null);
   assert.equal(entry("releases", {tag_name:"v1", prerelease:true}).status, "试用版本");

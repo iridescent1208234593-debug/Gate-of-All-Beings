@@ -1,14 +1,15 @@
 const slug = "iridescent1208234593-debug/Gate-of-All-Beings";
 const repo = "https://github.com/" + slug;
-const paths = { pulls: "pulls?state=all&sort=updated", issues: "issues?state=all&sort=updated",
+const paths = { pulls: "pulls?state=all&sort=updated&direction=desc", issues: "issues?state=all&sort=updated&direction=desc",
   releases: "releases?", commits: "commits?sha=master" };
 const lists = { pulls: "/pulls?q=is%3Apr", issues: "/issues?q=is%3Aissue", releases: "/releases", commits: "/commits/master/" };
+const areas = { "shared-ui":"通用界面",cards:"众生牌录",huiguan:"西木会馆","art-orders":"共创工单","world-map":"世界地图",lab:"实验室" };
 const prefixes = { fix:"修复",feat:"新增",docs:"文档",chore:"维护",test:"测试",refactor:"整理",ci:"自动检查",style:"样式",build:"构建",perf:"性能优化" };
 function readable(title) {
   const merged = /^Merge pull request #(\d+) from /.exec(title);
   if (merged) return "合入第 " + merged[1] + " 号改动提案";
   return title.replace(/^([a-z]+)(?:\(([^)]+)\))?!?:\s*/i, (raw, type, area) =>
-    prefixes[type] ? prefixes[type] + (area ? "（" + area + "）" : "") + " · " : raw);
+    Object.hasOwn(prefixes, type) ? prefixes[type] + (area ? "（" + (Object.hasOwn(areas, area) ? areas[area] : area) + "）" : "") + " · " : raw);
 }
 export function entry(kind, item) {
   if (kind === "issues" && item.pull_request) return null;

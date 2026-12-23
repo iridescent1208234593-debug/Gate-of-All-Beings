@@ -99,7 +99,7 @@ const confirmDialog = (opts) => openFeedbackDialog({ kind: "confirm", ...opts })
 const promptDialog = (opts) => openFeedbackDialog({ kind: "prompt", ...opts });
 function renderInbox() {
   let b=document.querySelector('#inbox');
-  if(!b){b=document.createElement('button');b.id='inbox';b.className='inbox-button';document.querySelector('header > div').prepend(b);b.onclick=()=>{if(!demo&&!user){account();document.querySelector('#dialog-title').textContent='登录后查看信箱';return;}openInbox();};}
+  if(!b){b=document.createElement('button');b.id='inbox';b.className='inbox-button';document.querySelector('#connection').parentElement.prepend(b);b.onclick=()=>{if(!demo&&!user){account();document.querySelector('#dialog-title').textContent='登录后查看信箱';return;}openInbox();};}
   b.hidden=workspaceView(view);const unread=inboxOwner===user?.id?inboxRows.filter(n=>!n.read_at).length:0;
   b.classList.toggle('has-unread',unread>0);b.setAttribute('aria-label',`通知，${unread}条未读`);
   b.innerHTML=`<span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span>${unread?`<i aria-hidden="true">${unread>9?'9+':unread}</i>`:''}`;
@@ -495,7 +495,7 @@ function updateTaskFilters() {
     .join("");
 }
 
-async function renderCollaboration() {
+async function renderCollaboration(afterWrite = false) {
   const list = $("#list");
   const count = $("#count");
   count.textContent = "";
@@ -504,6 +504,27 @@ async function renderCollaboration() {
   const viewer = user?.id;
   const page = view;
   const personal = page === "personal";
+  if (renderCollaboration.viewer !== viewer) {
+    renderCollaboration.draft = null;
+    renderCollaboration.viewer = viewer;
+    renderCollaboration.filters = null;
+    renderCollaboration.createRequest = null;
+    renderCollaboration.saving = null;
+    renderCollaboration.openedDraft = null;
+    $("#group-order-search").value = "";
+    $("#pending-count").textContent = "";
+    if (feedbackActiveFinish) feedbackActiveFinish();
+  }
+  const scope = page + "/" + groupScope;
+  // Background refreshes must not replace an open editor or its in-flight request.
+  if (!afterWrite && renderCollaboration.filters?.scope === scope &&
+      renderCollaboration.filters.draftLink === incomingDraft && list.querySelector("#desk-orders") &&
+      (renderCollaboration.saving || list.querySelector("dialog[open], #legacy-order-panel[open]") || feedbackActiveFinish)) return;
+  if (renderCollaboration.filters?.scope !== scope || renderCollaboration.filters.draftLink !== incomingDraft) {
+    renderCollaboration.filters = {scope, draftLink:incomingDraft, search:"", status:"", pending:false, sort:"deadline"};
+    $("#group-order-search").value = "";
+  }
+  $(".desk-search").hidden = $("#desk-pending").hidden = $("#desk-groups").hidden = true;
   if (demo || !viewer) {
     const group = directoryPreview.includes(groupScope) ? groupScope : "";
     const intro = personal ? "我的共创工单" : group ? group + "工单" : "按组查看工单";
@@ -553,10 +574,6 @@ async function renderCollaboration() {
   const ownGroups = new Set(memberships.data.filter((member) => member.guild_user_id === viewer)
     .map((member) => member.group_name));
   const memberGroups = groups.data.filter((group) => ownGroups.has(group.name));
-  if (renderCollaboration.viewer !== viewer) {
-    renderCollaboration.draft = null;
-    renderCollaboration.viewer = viewer;
-  }
   const pane = groups.data.some(({name}) => name === groupScope) ? groupScope : "";
   // The database limits visibility. A directory only narrows rows returned for this member.
   const visibleOrders = orders.data.filter((order) =>
@@ -593,30 +610,165 @@ async function renderCollaboration() {
       : remaining <= 86400000 ? " · 24 小时内到期" : "";
     return " · 截止 " + esc(date.toLocaleString("zh-CN")) + flag;
   };
+  const state = renderCollaboration.filters;
+  const isCurrent = () => view === page && viewer === user?.id && renderCollaboration.request === request;
+  const statusText = (order) => order.status === "ready" && managed(order) ? "待认领" : labels[order.status] || "未知状态";
+  const assignee = (order) => order.assignee === viewer ? "我" :
+    order.assignee ? data.profiles.find((p) => p.id === order.assignee)?.name || "已认领" :
+      managed(order) ? "未认领" : "组内交接";
+  const due = (order) => order.due_at ? new Date(order.due_at).getTime() : Infinity;
+  const schedule = (a, b) => due(a) - due(b) || Number(b.id) - Number(a.id);
+  const open = visibleOrders.filter((order) => order.status !== "done").sort(schedule);
+  const actionable = open.filter((order) => actions(order).length);
+  const pendingTotal = orders.data.filter((order) => actions(order).length).length;
+  const focus = actionable.length ? actionable : open;
+  const dateText = (order) => {
+    if (!order.due_at) return "未定日期";
+    const date = new Date(order.due_at);
+    const year = date.getFullYear() === new Date().getFullYear() ? "" : date.getFullYear() + "年";
+    return year + (date.getMonth() + 1) + "月" + date.getDate() + "日";
+  };
+  const eventLabels = { create: "创建", publish: "发布", claim: "认领", progress: "进度",
+    submit: "交付", accept: "验收", return: "退回" };
   const eventsByOrder = new Map();
   for (const entry of history.data || []) {
     if (!eventsByOrder.has(entry.order_id)) eventsByOrder.set(entry.order_id, []);
     eventsByOrder.get(entry.order_id).push(entry);
   }
-  const eventLabels = { create: "创建", publish: "发布", claim: "认领", progress: "进度",
-    submit: "交付", accept: "验收", return: "退回" };
+  const breakdown = Object.entries(labels).map(([id, label]) => ({
+    id, label: id === "ready" ? "待认领" : label,
+    total: visibleOrders.filter((order) => order.status === id).length,
+  }));
+  let offset = 0;
+  const arcs = breakdown.map(({id, total}) => {
+    if (!total) return "";
+    const length = 100 * total / visibleOrders.length;
+    const arc = `<circle class="stage-${id}" cx="60" cy="60" r="51" pathLength="100"
+      stroke-dasharray="${length} 100" stroke-dashoffset="${-offset}"/>`;
+    offset += length;
+    return arc;
+  }).join("");
+  const canCreate = currentWorkflow && memberGroups.length > 0;
+  const summaryTitle = personal ? "我的工单" : pane ? pane + "工单" : "共创工单";
+  const routeLabel = (order) => esc(order.source_group || "待确认") + " → " + esc(order.target_group || "待确认");
+  const renderOrder = (order) => {
+    const percent = Math.max(0, Math.min(100, Number(order.progress) || 0));
+    const late = order.status !== "done" && due(order) < Date.now();
+    const entries = eventsByOrder.get(order.id) || [];
+    const operations = actions(order);
+    const next = {
+      draft: managed(order) ? "等发起组负责人发布" : "等负责人发布",
+      ready: "等承接组认领", active: "等承接方交付", review: "等发起组负责人验收", done: "工单已完成",
+    };
+    return `<details class="group-order-card stage-${esc(order.status)}" data-order-status="${esc(order.status)}"
+        data-ticket="${Number(order.id)}" ${state.expanded === String(order.id) ? "open" : ""}>
+      <summary class="order-summary">
+        <span class="order-code">#${String(Number(order.id)).padStart(3,"0")}</span>
+        <span class="group-order-heading"><strong>${esc(order.title)}</strong><span class="group-order-route">${routeLabel(order)}</span></span>
+        <span class="order-owner">${order.assignee ? `<i aria-hidden="true">${esc(assignee(order).slice(0, 1))}</i>` : ""}${esc(assignee(order))}</span>
+        <span class="order-progress">${managed(order) ? `<progress max="100" value="${percent}" aria-label="工单进度"></progress>${percent}%` : "—"}</span>
+        <span class="order-due ${late ? "overdue" : ""}">${dateText(order)}${late ? " · 已逾期" : ""}</span>
+        <span class="group-order-status">${statusText(order)}</span>
+        <span class="order-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="order-body">
+        <small>工单 #${Number(order.id)}${managed(order) ? " · 版本 " + Number(order.revision) : " · 旧版交接"}${dueLabel(order)}</small>
+        <p class="group-order-acceptance"><b>验收标准</b>${esc(order.acceptance) || "尚未填写"}</p>
+        ${order.deliverable ? `<p><b>交付内容</b>${esc(order.deliverable)}</p>` : ""}
+        ${order.review_note ? `<p><b>验收意见</b>${esc(order.review_note)}</p>` : ""}
+        ${entries.length ? `<details class="order-events"><summary>操作记录 · ${entries.length}</summary>
+          <ol>${entries.map((entry) => `<li><strong>${esc(eventLabels[entry.action] || entry.action)}</strong>
+            ${esc(data.profiles.find((p) => p.id === entry.actor)?.name || "组内成员")} · ${esc(new Date(entry.created_at).toLocaleString("zh-CN"))}
+            ${entry.action === "progress" ? " · " + Number(entry.progress) + "%" : ""}${entry.note ? " · " + esc(entry.note) : ""}</li>`).join("")}</ol></details>` : ""}
+        <div class="order-actions">
+          ${admin && !managed(order) && order.status === "draft" ? `<button class="outline" data-edit-order="${Number(order.id)}">编辑</button>` : ""}
+          ${operations.map(([status, label]) =>
+            `<button class="qc-btn ${["退回", "汇报进度"].includes(label) ? "qc-btn--ghost" : ""}" data-order="${Number(order.id)}" data-status="${status}">${label}</button>`).join("") || esc(next[order.status])}
+        </div>
+      </div>
+    </details>`;
+  };
   list.innerHTML = `
-    ${groupDirectory(groups.data, pane)}
-    <div class="group-filter"><strong>${esc(personal ? "我发起或认领的工单" : pane ? pane + "的发起与承接" : "全部可见工单")}</strong>
-      <span class="group-filter-count">${visibleOrders.length} 份可见工单</span></div>
+    <div class="desk-heading">
+      <div><h1>${esc(summaryTitle)}</h1>
+        <p>${esc(new Date().toLocaleDateString("zh-CN", {month:"long", day:"numeric", weekday:"long"}))}　·　${open.length} 份未完成${actionable.length ? "，其中 " + actionable.length + " 份可由你处理" : ""}</p></div>
+      <div class="desk-tools">
+        <button class="qc-btn qc-btn--ghost" id="desk-dates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg>截止日程</button>
+        ${canCreate ? '<button class="qc-btn" id="desk-new"><span aria-hidden="true">＋</span>新建工单</button>' : ""}
+      </div>
+    </div>
+    <div class="desk-overview">
+      <section class="desk-feature" aria-label="优先工单">
+        <div class="feature-kicker"><span>${actionable.length ? "待我处理" : "小组近况"}</span><small id="desk-position"></small></div>
+        <div id="desk-focus" aria-live="polite"></div>
+        <div class="feature-actions">
+          ${focus.length ? '<button id="desk-locate">查看工单　→</button>' : ""}
+          ${focus.length > 1 ? '<button class="feature-arrow" id="desk-prev" aria-label="上一份工单">←</button><button class="feature-arrow" id="desk-next" aria-label="下一份工单">→</button>' : ""}
+        </div>
+      </section>
+      <section class="desk-chart" aria-label="工单进度">
+        <h3>工单进度</h3>
+        <div class="chart-body">
+          <button class="chart-ring" id="desk-all" aria-label="查看全部 ${visibleOrders.length} 份工单">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="51"/>${arcs}</svg>
+            <strong>${visibleOrders.length}</strong><span>全部工单</span>
+          </button>
+          <div class="chart-legend">${breakdown.map(({id, label, total}) => `<button class="stage-${id}" data-stage="${id}">${label}<b>${total}</b></button>`).join("")}</div>
+        </div>
+      </section>
+    </div>
     ${pane === "美术组" ? '<p><button class="outline" data-view="board">美术任务与历史卡牌</button> <a class="outline" href="https://aaabby-w.github.io/artist_ranking/">原美术工单站 ↗</a></p>' : ""}
-    ${incomingDraft && !(currentWorkflow && memberGroups.length) ? '<p>草稿仍在本页链接中。请使用已加入发起组的候选账号，并确认全组工单服务已启用。</p>' : ""}
-    ${currentWorkflow && memberGroups.length ? `<details id="new-group-order" ${incomingDraft || renderCollaboration.draft ? "open" : ""}><summary>＋ 新建工单</summary><form id="collaboration-create">
-      <h3>新建工单</h3>
-      <label>标题<input name="title" required maxlength="160"></label>
-      <label>发起组<select name="source" required>${groupOptions(memberGroups)}</select></label>
-      <label>承接组<select name="target" required>${groupOptions(groups.data)}</select></label>
-      <label>交付模板<select name="template"></select></label>
-      <p id="collaboration-template" role="status"></p>
-      <label>截止时间（本机时区）<input name="due" type="datetime-local"></label>
-      <label>验收标准<textarea name="acceptance" maxlength="4000" placeholder="留空时沿用选定模板的验收标准"></textarea></label>
-      <button class="primary" type="submit">保存草稿</button>
-    </form></details>` : ""}
+    ${!canCreate ? `<p class="desk-hint">${incomingDraft ? "草稿仍保存在当前链接中。" : ""}${!currentWorkflow ? "当前仅能查看旧版交接，暂时无法新建工单。" : "你的账号还没有加入小组，请联系小组负责人核实归属。"}</p>` : ""}
+    <div id="collaboration-feedback" role="status"></div>
+    <div class="desk-bar">
+      <h3>工单清单 <span id="desk-total"></span></h3>
+      <div class="desk-tools">
+        <button id="collaboration-group" aria-haspopup="dialog">${esc(pane || "全部组别")} ﹀</button>
+        <select id="group-order-status" aria-label="工单状态"><option value="">全部状态</option>${breakdown.map(({id, label}) => `<option value="${id}">${label}</option>`).join("")}</select>
+        <select id="desk-sort" aria-label="排序方式"><option value="deadline">截止时间优先</option><option value="newest">最新创建优先</option></select>
+      </div>
+    </div>
+    <section id="desk-orders" aria-label="工单清单">
+      <div class="order-summary order-columns" aria-hidden="true"><span>编号</span><span>工单 / 对接小组</span><span>负责人</span><span>进度</span><span>截止日期</span><span>状态</span></div>
+      ${visibleOrders.map(renderOrder).join("")}
+      <p id="group-order-empty" class="entry-state" role="status" hidden>没有符合条件的工单。<button type="button" class="entry-action" id="reset-group-filters">清空筛选</button></p>
+      ${visibleOrders.length ? "" : '<p class="entry-state" role="status">暂无可查看的共创工单。</p>'}
+    </section>
+    <dialog id="desk-directory" aria-labelledby="groups-caption">
+      <div class="dialog-head"><h2 id="groups-caption">小组与对接</h2><button data-dismiss aria-label="关闭">×</button></div>
+      ${personal ? "<p>选择小组后可查看该组发起或承接的工单。</p>" : ""}
+      ${groupDirectory(groups.data, pane)}
+      <details><summary>组织与我的权限（${groups.data.length}）</summary><ul>
+        ${groups.data.map((group) => `<li>${esc(group.name)} · ${esc(group.organization_status)}${lead(group.name) ? " · 我是负责人" : ownGroups.has(group.name) ? " · 我是组员" : ""}</li>`).join("")}
+      </ul></details>
+      <details><summary>对接链（${routes.data.length}）</summary><ul>
+        ${routes.data.map((route) => `<li><strong>${esc(route.title)}</strong> · ${esc(route.route)}<p>${esc(route.deliverable)}</p></li>`).join("")}
+      </ul></details>
+      ${admin ? `<details><summary>成员核实（${roster.data.length}）</summary><ul>
+        ${roster.data.map((member) => `<li>${esc(member.display_name)} · ${esc(member.suggested_group)} · ${esc(member.verification)}</li>`).join("")}
+      </ul></details>` : ""}
+    </dialog>
+    <dialog id="desk-calendar" aria-labelledby="dates-caption">
+      <div class="dialog-head"><h2 id="dates-caption">截止日程</h2><button data-dismiss aria-label="关闭">×</button></div>
+      ${open.filter((order) => order.due_at).map((order) =>
+        `<button class="calendar-item" data-locate="${Number(order.id)}"><time class="${due(order) < Date.now() ? "overdue" : ""}">${dateText(order)} ${new Date(order.due_at).toLocaleTimeString("zh-CN", {hour:"2-digit",minute:"2-digit"})}</time><span>${esc(order.title)}</span><small>${statusText(order)} →</small></button>`).join("") || "<p>未完成的工单还没有设置截止日期。</p>"}
+      <p>仅列出当前范围内已设截止时间的未完成工单，按本机时区显示。</p>
+    </dialog>
+    ${canCreate ? `<dialog id="new-group-order" aria-labelledby="create-caption">
+      <div class="dialog-head"><h2 id="create-caption">新建工单</h2><button data-dismiss aria-label="关闭">×</button></div>
+      <p>先保存草稿，由发起组负责人确认发布，再由承接组认领。</p>
+      <form id="collaboration-create">
+        <label>工单标题<input name="title" required maxlength="160" autofocus placeholder="这次希望完成什么？"></label>
+        <label>发起组<select name="source" required>${groupOptions(memberGroups)}</select></label>
+        <label>承接组<select name="target" required><option value="">请选择承接组</option>${groupOptions(groups.data)}</select></label>
+        <label>发起组模板<select name="template"></select></label>
+        <label>截止时间（本机时区）<input name="due" type="datetime-local"></label>
+        <p id="collaboration-template" role="status"></p>
+        <label>验收标准<textarea name="acceptance" maxlength="4000" placeholder="请写清要交付的成果和检查方法，或选择模板"></textarea></label>
+        <p class="error" id="create-error" role="alert"></p>
+        <button class="primary qc-btn" type="submit">保存草稿</button>
+      </form>
+    </dialog>` : ""}
     ${admin ? `<details id="legacy-order-panel"><summary>兼容旧版交接记录（负责人）</summary><form id="collaboration-edit">
       <h3>旧版交接草稿</h3>
       <label>标题<input name="title" required></label>
@@ -625,63 +777,122 @@ async function renderCollaboration() {
       <label>验收条件<textarea name="acceptance"></textarea></label>
       <button class="primary" type="submit">保存草稿</button>
     </form></details>` : ""}
-    <div id="collaboration-feedback" role="status"></div>
-    <div class="group-filter">
-      <label>工单状态<select id="group-order-status"><option value="">全部状态</option>${Object.entries(labels).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join("")}</select></label>
-      <label>查找工单<input id="group-order-search" type="search" placeholder="标题、组别或验收标准"></label>
-    </div>
-    <h3>工单</h3><p id="group-order-empty" class="entry-state" role="status" hidden>没有符合条件的工单。<button type="button" class="entry-action" id="reset-group-filters">清空筛选</button></p>
-    ${visibleOrders.map((order) => `<article class="group-order-card" data-order-status="${esc(order.status)}">
-      <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${managed(order) && order.status === "ready" ? "待认领" : labels[order.status] || "未知状态"}</span></div>
-      ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
-      <p class="group-order-route">${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
-      <p class="group-order-acceptance">${esc(order.acceptance)}</p>
-      ${managed(order) ? `<div class="group-progress"><progress max="100" value="${Math.max(0, Math.min(100, Number(order.progress) || 0))}" aria-label="工单进度"></progress><p>进度 ${Number(order.progress) || 0}% ·
-        ${order.assignee ? (order.assignee === viewer ? "由我认领" : "已认领") : "待认领"}
-        ${dueLabel(order)}</p></div>` : ""}
-      ${eventsByOrder.has(order.id) ? `<details><summary>操作记录</summary><ul>
-        ${eventsByOrder.get(order.id).map((entry) => `<li>${esc(eventLabels[entry.action] || entry.action)}
-          ${entry.note ? " · " + esc(entry.note) : ""} · ${esc(new Date(entry.created_at).toLocaleString("zh-CN"))}</li>`).join("")}
-      </ul></details>` : ""}
-      ${order.deliverable ? `<p>交付内容　${esc(order.deliverable)}</p>` : ""}
-      ${order.review_note ? `<p>验收意见　${esc(order.review_note)}</p>` : ""}
-      ${admin && !managed(order) && order.status === "draft" ? `<button class="outline" data-edit-order="${order.id}">编辑</button>` : ""}
-      ${actions(order).map(([status, label]) =>
-        `<button class="outline" data-order="${order.id}" data-status="${status}">${label}</button>`).join("")}
-    </article>`).join("") || '<p class="entry-state" role="status">暂无可查看的共创工单。</p>'}
-    <details><summary>组别（${groups.data.length}）</summary><ul>
-      ${groups.data.map((group) => `<li>${esc(group.name)} · ${esc(group.organization_status)}</li>`).join("")}
-    </ul></details>
-    <details><summary>对接链（${routes.data.length}）</summary><ul>
-      ${routes.data.map((route) => `<li><strong>${esc(route.title)}</strong> · ${esc(route.route)}<p>${esc(route.deliverable)}</p></li>`).join("")}
-    </ul></details>
-    ${admin ? `<details><summary>成员核实（${roster.data.length}）</summary><ul>
-      ${roster.data.map((member) => `<li>${esc(member.display_name)} · ${esc(member.suggested_group)} · ${esc(member.verification)}</li>`).join("")}
-    </ul></details>` : ""}`;
-  count.textContent = `${visibleOrders.length} 份工单`;
+`;
+  $(".desk-search").hidden = false;
+  const pending = $("#desk-pending");
+  pending.hidden = false;
+  $("#pending-count").textContent = pendingTotal;
+  const directory = $("#desk-directory");
+  $("#desk-groups").hidden = false;
+  $("#desk-groups").onclick = $("#collaboration-group").onclick = () => directory.showModal();
+  $("#desk-dates").onclick = () => $("#desk-calendar").showModal();
+  for (const button of list.querySelectorAll("[data-dismiss]")) {
+    button.onclick = () => button.closest("dialog").close();
+  }
+  for (const link of directory.querySelectorAll("a")) link.onclick = () => directory.close();
+
   const statusInput = $("#group-order-status");
   const searchInput = $("#group-order-search");
+  const sorting = $("#desk-sort");
   const empty = $("#group-order-empty");
+  const cards = [...list.querySelectorAll(".group-order-card")];
+  const activeIds = new Set(actionable.map((order) => String(order.id)));
+  statusInput.value = state.status;
+  searchInput.value = state.search;
+  sorting.value = state.sort;
+  const sortCards = () => {
+    state.sort = sorting.value;
+    const byId = new Map(cards.map((card) => [card.dataset.ticket, card]));
+    const sorted = [...visibleOrders].sort((a, b) => state.sort === "newest" ? b.id - a.id :
+      Number(a.status === "done") - Number(b.status === "done") || schedule(a, b));
+    for (const order of sorted) {
+      const item = byId.get(String(order.id));
+      if (item) empty.before(item);
+    }
+  };
+  sorting.onchange = sortCards;
+  sortCards();
   function filterCards() {
-    const query = searchInput.value.trim().toLocaleLowerCase("zh-CN");
+    state.search = searchInput.value;
+    state.status = statusInput.value;
+    const query = state.search.trim().toLocaleLowerCase("zh-CN");
     let found = 0;
-    for (const card of list.querySelectorAll(".group-order-card")) {
-      const searchable = [...card.querySelectorAll(".group-order-heading, .group-order-route, .group-order-acceptance")]
+    for (const card of cards) {
+      const searchable = [...card.querySelectorAll(".order-code, .group-order-heading, .order-owner, .group-order-acceptance")]
         .map((part) => part.textContent).join(" ").toLocaleLowerCase("zh-CN");
-      card.hidden = !!((statusInput.value && card.dataset.orderStatus !== statusInput.value) ||
-        (query && !searchable.includes(query)));
+      card.hidden = !!((state.status && card.dataset.orderStatus !== state.status) ||
+        (state.pending && !activeIds.has(card.dataset.ticket)) || (query && !searchable.includes(query)));
       if (!card.hidden) found++;
     }
+    pending.setAttribute("aria-pressed", String(state.pending));
+    for (const button of list.querySelectorAll("[data-stage]"))
+      button.setAttribute("aria-pressed", String(state.status === button.dataset.stage));
     empty.hidden = found > 0 || visibleOrders.length === 0;
     count.textContent = found + " 份工单";
+    $("#desk-total").textContent = (state.pending ? "待我处理 · " : "") + found;
   }
+  const clearFilters = () => {
+    statusInput.value = searchInput.value = "";
+    state.pending = false;
+    filterCards();
+  };
   statusInput.onchange = searchInput.oninput = filterCards;
-  $("#reset-group-filters").onclick = () => {
+  filterCards();
+  $("#reset-group-filters").onclick = () => { clearFilters(); searchInput.focus(); };
+  pending.onclick = () => {
+    if (personal || pane) {
+      view = "collaboration";
+      groupScope = "";
+      incomingDraft = null;
+      window.history.pushState(null, "", "#collaboration");
+      render();
+      renderCollaboration.filters.pending = true;
+      window.scrollTo(0, 0);
+      return;
+    }
+    state.pending = !state.pending;
     statusInput.value = searchInput.value = "";
     filterCards();
-    searchInput.focus();
+    $(".desk-bar").scrollIntoView({block:"nearest"});
   };
-
+  $("#desk-all").onclick = clearFilters;
+  for (const button of list.querySelectorAll("[data-stage]")) button.onclick = () => {
+    state.pending = false;
+    searchInput.value = "";
+    statusInput.value = statusInput.value === button.dataset.stage ? "" : button.dataset.stage;
+    filterCards();
+    $(".desk-bar").scrollIntoView({block:"nearest"});
+  };
+  const locate = (id) => {
+    const ticket = cards.find((card) => card.dataset.ticket === String(id));
+    if (!ticket) return;
+    clearFilters();
+    ticket.open = true;
+    ticket.querySelector("summary").focus({preventScroll:true});
+    ticket.scrollIntoView({block:"center"});
+  };
+  for (const button of list.querySelectorAll("[data-locate]")) button.onclick = () => {
+    $("#desk-calendar").close();
+    locate(button.dataset.locate);
+  };
+  for (const card of cards) card.ontoggle = () => {
+    if (card.open) state.expanded = card.dataset.ticket;
+    else if (state.expanded === card.dataset.ticket) state.expanded = null;
+  };
+  let index = 0;
+  const showFocus = () => {
+    const order = focus[index];
+    $("#desk-position").textContent = order ? String(index + 1).padStart(2, "0") + " / " + String(focus.length).padStart(2, "0") : "";
+    $("#desk-focus").innerHTML = order ?
+      `<h2>${esc(order.title)}</h2><p>${statusText(order)}　·　${routeLabel(order)}</p><p>${order.due_at ? dateText(order) + "截止" : "未定截止日期"}${due(order) < Date.now() ? " · 已逾期" : ""}</p>` :
+      `<h2>${visibleOrders.length ? "工单都已验收" : "暂无进行中的工单"}</h2><p>这里只显示你有权查看的工单。</p>`;
+  };
+  showFocus();
+  if (focus.length) $("#desk-locate").onclick = () => locate(focus[index].id);
+  if (focus.length > 1) {
+    $("#desk-prev").onclick = () => { index = (index + focus.length - 1) % focus.length; showFocus(); };
+    $("#desk-next").onclick = () => { index = (index + 1) % focus.length; showFocus(); };
+  }
   function requestFor(button, fields) {
     const key = JSON.stringify(fields);
     if (button.dataset.requestKey !== key) {
@@ -691,28 +902,51 @@ async function renderCollaboration() {
     return { ...fields, p_request: button.dataset.requestId };
   }
   async function mutate(button, procedure, args) {
-    button.disabled = true;
+    if (!isCurrent() || renderCollaboration.saving) return;
+    const writing = Symbol();
+    renderCollaboration.saving = writing;
+    const creating = procedure === "guild_create_group_order";
+    const controls = creating ? [...button.form.elements] : [button];
+    controls.forEach((control) => { control.disabled = true; });
     try {
-      const { error: failure } = await client.rpc(procedure, args);
+      const { data: result, error: failure } = await client.rpc(procedure, args);
       if (failure) throw failure;
-      if (procedure === "guild_create_group_order" && viewer === user?.id) {
+      if (viewer !== user?.id || renderCollaboration.saving !== writing) return;
+      if (creating && renderCollaboration.createRequest?.id === args.p_request) {
+        renderCollaboration.createRequest = null;
         renderCollaboration.draft = null;
-        if (incomingDraft) {
-          incomingDraft = null;
-          window.history.replaceState(null, "", "#collaboration");
+        if (isCurrent()) {
+          state.status = state.search = "";
+          state.pending = false;
+          state.sort = "newest";
+          state.expanded = String(result);
+          if (incomingDraft && incomingDraft === state.draftLink) {
+            state.draftLink = incomingDraft = null;
+            window.history.replaceState(null, "", "#collaboration");
+          }
         }
       }
-      if (view === page && viewer === user?.id) await renderCollaboration();
+      if (isCurrent() && args.p_id != null) state.expanded = String(args.p_id);
+      if (workspaceView(view)) await renderCollaboration(true);
+      if (viewer === user?.id) toast(creating ? "草稿已保存，等待发起组负责人发布" : "工单已更新");
     } catch (failure) {
-      if (view === page && viewer === user?.id && renderCollaboration.request === request) {
-        $("#collaboration-feedback").textContent = failure.message || "操作失败，请重试。";
-      }
+      if (isCurrent()) {
+        const feedback = $("#new-group-order")?.open ? $("#create-error") : $("#collaboration-feedback");
+        feedback.textContent = failure.message || "操作失败，请重试。";
+        feedback.scrollIntoView({block:"nearest"});
+      } else if (viewer === user?.id) error(failure);
     } finally {
-      button.disabled = false;
+      if (renderCollaboration.saving === writing) renderCollaboration.saving = null;
+      controls.forEach((control) => { control.disabled = false; });
     }
   }
   const create = $("#collaboration-create");
   if (create) {
+    const dialog = $("#new-group-order");
+    $("#desk-new").onclick = () => {
+      if (renderCollaboration.saving) return toast("正在保存上一份工单，请稍候。");
+      dialog.showModal();
+    };
     const draft = renderCollaboration.draft || incomingDraft;
     if (pane && ownGroups.has(pane)) create.elements.source.value = pane;
     if (pane) create.elements.target.value = pane;
@@ -726,6 +960,7 @@ async function renderCollaboration() {
     const select = create.elements.template;
     function showTemplate() {
       const template = templates.data.find(({ id }) => id === select.value);
+      create.elements.acceptance.required = !template;
       $("#collaboration-template").textContent = template ?
         `交付内容 ${template.deliverable} · 验收标准 ${template.acceptance}` : "";
     }
@@ -742,6 +977,10 @@ async function renderCollaboration() {
       select.value = draft.template;
       showTemplate();
     }
+    if (incomingDraft && renderCollaboration.openedDraft !== incomingDraft) {
+      renderCollaboration.openedDraft = incomingDraft;
+      dialog.showModal();
+    }
     create.oninput = create.onchange = () => {
       renderCollaboration.draft = Object.fromEntries(new FormData(create));
     };
@@ -754,7 +993,11 @@ async function renderCollaboration() {
         p_template: fields.get("template") || null, p_due: due ? new Date(due).toISOString() : null,
         p_acceptance: fields.get("acceptance"),
       };
-      void mutate(event.submitter, "guild_create_group_order", requestFor(event.submitter, args));
+      if (!isCurrent() || renderCollaboration.saving) return;
+      const key = JSON.stringify(args);
+      if (renderCollaboration.createRequest?.key !== key)
+        renderCollaboration.createRequest = {key, id:crypto.randomUUID()};
+      void mutate(event.submitter, "guild_create_group_order", {...args, p_request:renderCollaboration.createRequest.id});
     };
   }
   const form = $("#collaboration-edit");
@@ -785,6 +1028,11 @@ async function renderCollaboration() {
     button.onclick = async () => {
       const status = button.dataset.status;
       const order = orders.data.find((item) => String(item.id) === button.dataset.order);
+      if (["accept", "done", "publish", "ready"].includes(status) && !await confirmDialog({
+        title: button.textContent === "发布" ? "发布工单" : "确认验收",
+        message: order.title + (button.textContent === "发布" ? "，发布后承接组即可认领。" : "，请核对交付内容和验收标准。"),
+        confirmText: button.textContent,
+      })) return;
       if (managed(order)) {
         const prompts = { submit: "填写成果链接、版本或交付说明", return: "填写退回原因",
           progress: "填写本次进度说明" };
@@ -794,6 +1042,7 @@ async function renderCollaboration() {
           placeholder: prompts[status],
         }) : "";
         if (note === null) return;
+        if (!isCurrent()) return;
         const percent = status === "progress" ? await promptDialog({
           title: "更新进度",
           message: "填写 0 到 100 的整数进度",
@@ -826,7 +1075,10 @@ async function renderCollaboration() {
 
 function render() {
   document.body.classList.toggle("group-view", workspaceView(view));
-  if (!workspaceView(view)) $(".legacy-nav").open = true;
+  if (!workspaceView(view)) {
+    $(".legacy-nav").open = true;
+    $(".desk-search").hidden = $("#desk-pending").hidden = $("#desk-groups").hidden = true;
+  }
   renderInbox();
   profile = data.profiles.find((p) => p.id === user?.id);
   if (!demo && !user && view === "mine") view = "board";
@@ -1679,11 +1931,15 @@ document.addEventListener("click", (e) => {
     }
     view = b.dataset.view;
     groupScope = "";
+    incomingDraft = null;
+    renderCollaboration.filters = null;
+    $("#desk-more").setAttribute("aria-expanded", "false");
     if (view !== "admin") window.history.pushState(null, "", "#" + view);
     query = ""; $("#search").value = "";
     filter = "all";
     render();
-    $(".content").scrollIntoView({ behavior: "smooth" });
+    if (workspaceView(view)) window.scrollTo(0, 0);
+    else $(".content").scrollIntoView({ behavior: "smooth" });
   } else if (b.dataset.filter) {
     filter = b.dataset.filter;
     render();
@@ -1747,9 +2003,25 @@ function openAnnouncement() {
   document.querySelector('.campaign-announcement').scrollIntoView({block:'start', behavior:'smooth'});
 }
 async function init() {
+  const more = $("#desk-more");
+  more.onclick = () => more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true"));
+  const mark = $(".hall-mark");
+  if (mark) {
+    mark.onerror = () => { mark.hidden = true; };
+    if (mark.complete && !mark.naturalWidth) mark.hidden = true;
+  }
+  addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" &&
+        !$(".desk-search").hidden && !$("dialog[open]")) {
+      event.preventDefault();
+      $("#group-order-search").focus();
+    }
+  });
   addEventListener("hashchange", () => {
     [view, groupScope] = readWorkRoute();
     incomingDraft = incomingOrderDraft();
+    if (incomingDraft) renderCollaboration.draft = null;
+    more.setAttribute("aria-expanded", "false");
     query = ""; $("#search").value = ""; filter = "all";
     render();
   });
@@ -1786,6 +2058,7 @@ async function init() {
       user = session?.user;
       setTimeout(() => {
         if (previousUser !== user?.id) {
+          if (feedbackActiveFinish) feedbackActiveFinish();
           $("#dialog").close();
           $("#dialog-body").innerHTML = "";
           data = { tasks: [], profiles: [], submissions: [], awards: [] };
