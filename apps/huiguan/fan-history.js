@@ -210,7 +210,7 @@
         reason.focus();
         return;
       }
-      if (!(await window.IridescentlyFeedback.confirm({
+      if (!(await window.IridescentlyFeedback.confirmDialog({
         title: "重新送审？",
         message: `确定将画廊 #${id} 的当前版本重新送审？复审通过前不会公开展示。`,
         confirmText: "确定送审",

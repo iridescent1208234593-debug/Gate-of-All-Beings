@@ -7,8 +7,8 @@
 <title>西木会馆 · 配色海报</title>
 <meta name="description" content="西木会馆 · 配色海报 — 用中国古色与色环为你的角色定制双色水墨海报。">
 <link rel="stylesheet" href="/design-system/design-system.css?v=20261027z">
-<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261207">
-<script src="/design-system/ui/feedback.js?v=20261207" defer></script>
+<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261223">
+<script src="/design-system/ui/feedback.js?v=20261223" defer></script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -1772,7 +1772,7 @@ function renderPosterList() {
       catch (e) { window.IridescentlyFeedback.toast('该海报无编辑状态快照，仅保存了图片', { tone: 'info' }); }
     };
     div.querySelector('[data-act="del"]').onclick = async () => {
-      if (!(await window.IridescentlyFeedback.confirm({
+      if (!(await window.IridescentlyFeedback.confirmDialog({
         title: '删除海报？',
         message: '删除海报「' + p.title + '」？（同时从画廊移除）',
         confirmText: '删除',
@@ -1837,7 +1837,7 @@ function loadUserSchemesHb() {
 async function deleteUserSchemeHb(id, ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
   if (!window.HB_USER) { window.IridescentlyFeedback.toast('请先登录后再删除自己保存的配色', { tone: 'error' }); return; }
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '删除配色？',
     message: '确定删除该配色吗？删除后不可恢复。',
     confirmText: '删除',

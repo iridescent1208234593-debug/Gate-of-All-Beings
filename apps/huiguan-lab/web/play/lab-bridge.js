@@ -4,8 +4,15 @@ window.zszmLab = {
   isMobile() {
     return navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches;
   },
-  promptText(title, initial) {
-    return window.prompt(title, initial || "");
+  async promptText(title, initial, callback) {
+    let result = null;
+    try {
+      result = await window.IridescentlyFeedback?.promptDialog({ title, defaultValue: initial }) ?? null;
+    } catch {
+      // Even synchronous failures must reach Godot after it starts waiting.
+      await Promise.resolve();
+    }
+    callback(result);
   },
   chatRect(x, y, width, height, visible, callback) {
     if (!this.chatForm) {

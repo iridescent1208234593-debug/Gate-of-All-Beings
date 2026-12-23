@@ -16,7 +16,7 @@
   canvas.onpointermove = e => { if (drawing) stroke(e); };
   canvas.onpointerup = canvas.onpointercancel = () => { drawing=false; last=null; };
   $('clearDrawing').onclick = async () => {
-    if (await window.IridescentlyFeedback.confirm({
+    if (await window.IridescentlyFeedback.confirmDialog({
       title: '清空画布？',
       message: '清空当前画布？',
       confirmText: '清空',

@@ -534,8 +534,8 @@ func _open_setup(draft_nick := "") -> void:
 	box.add_child(nick)
 	if mobile and WebBridge.is_web():
 		_add_button(box, "输入昵称", func():
-			var value = WebBridge.prompt_text("输入昵称（1–16 字）", nick.text)
-			if value != null:
+			var value = await WebBridge.prompt_text("输入昵称（1–16 字）", nick.text)
+			if value != null and is_instance_valid(nick) and nick.is_inside_tree():
 				nick.text = str(value).strip_edges().substr(0, 16)
 				Profile.nick = nick.text, "NativeNick")
 	var preview := TextureRect.new()

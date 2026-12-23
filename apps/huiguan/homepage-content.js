@@ -127,12 +127,12 @@
     try {
       var user = await read('/api/user');
       if (!user.logged_in) { window.openAuthModal(); return; }
-      if (!(await window.IridescentlyFeedback.confirm({
+      if (!(await window.IridescentlyFeedback.confirmDialog({
         title: '申请成为编辑',
         message: '编辑可以审查与修订官方角色资料。请确认已加入会馆交流群，并愿意谨慎维护资料。继续申请？',
         confirmText: '继续申请',
       }))) return;
-      var message = await window.IridescentlyFeedback.prompt({
+      var message = await window.IridescentlyFeedback.promptDialog({
         title: '申请编辑说明',
         message: '简单介绍为什么适合成为编辑（选填）：',
         placeholder: '选填',

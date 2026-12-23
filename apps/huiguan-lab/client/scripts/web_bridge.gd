@@ -5,10 +5,12 @@ signal file_picked(name: String, data: PackedByteArray)
 signal file_error(detail: String)
 signal orientation_result(ok: bool, detail: String)
 signal chat_submitted(text: String)
+signal text_prompted(value)
 
 var _cb = null
 var _orientation_cb = null
 var _chat_cb = null
+var _prompt_cb = null
 
 
 func chat_rect(rect: Rect2, show_input: bool, viewport: Vector2) -> void:
@@ -44,11 +46,17 @@ func viewport_size() -> Vector2i:
 
 
 func prompt_text(title: String, initial: String):
-	if is_web():
-		var lab = JavaScriptBridge.get_interface("zszmLab")
-		if lab:
-			return lab.promptText(title, initial)
-	return null
+	if not is_web() or _prompt_cb != null:
+		return null
+	var lab = JavaScriptBridge.get_interface("zszmLab")
+	if not lab:
+		return null
+	# Keep the callback alive until the browser returns the entered text or null.
+	_prompt_cb = JavaScriptBridge.create_callback(func(args):
+		_prompt_cb = null
+		text_prompted.emit(args[0] if not args.is_empty() else null))
+	lab.promptText(title, initial, _prompt_cb)
+	return await text_prompted
 
 
 func landscape() -> void:

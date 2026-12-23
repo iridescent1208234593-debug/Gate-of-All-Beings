@@ -2,7 +2,7 @@
 let inboxRows = [], inboxOwner = null, inboxBusy = false, tourOpen = false;
 let feedbackDialogEl = null, feedbackNextSession = 0, feedbackActiveSession = 0, feedbackActiveFinish = null;
 function openFeedbackDialog({ kind, title, message, confirmText = "确认", cancelText = "取消", placeholder = "", defaultValue = "", danger = false }) {
-  if (feedbackActiveFinish) feedbackActiveFinish(kind === "prompt" ? null : false);
+  if (feedbackActiveFinish) feedbackActiveFinish();
   if (!feedbackDialogEl || !feedbackDialogEl.isConnected) {
     feedbackDialogEl = document.createElement("dialog");
     feedbackDialogEl.className = "order-feedback-dialog";
@@ -58,7 +58,7 @@ function openFeedbackDialog({ kind, title, message, confirmText = "确认", canc
 
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (value) => {
+    const finish = (value = kind === "prompt" ? null : false) => {
       if (settled || sessionId !== feedbackActiveSession) return;
       settled = true;
       feedbackActiveSession = 0;
@@ -70,7 +70,8 @@ function openFeedbackDialog({ kind, title, message, confirmText = "确认", canc
       resolve(value);
     };
     const onCancel = (ev) => { ev.preventDefault(); finish(kind === "prompt" ? null : false); };
-    const onClose = () => finish(kind === "prompt" ? null : false);
+    // A previous prompt's close event may arrive after the next step opened.
+    const onClose = () => { if (!dlg.open) finish(); };
     const onBackdrop = (ev) => {
       if (ev.target !== dlg) return;
       const r = dlg.getBoundingClientRect();
@@ -83,7 +84,7 @@ function openFeedbackDialog({ kind, title, message, confirmText = "确认", canc
     okBtn.onclick = () => finish(kind === "prompt" ? inputEl.value : true);
     if (inputEl) {
       inputEl.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") { ev.preventDefault(); finish(inputEl.value); }
+        if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); finish(inputEl.value); }
       });
     }
     dlg.addEventListener("cancel", onCancel);

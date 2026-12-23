@@ -6,6 +6,8 @@
 <title>素材库 · 西木会馆设计系统</title>
 <link rel="stylesheet" href="design-system.css?v=20261027z">
 <link rel="stylesheet" href="ui/lxh-ui.css?v=20261027z">
+<link rel="stylesheet" href="ui/feedback.css?v=20261223">
+<script src="ui/feedback.js?v=20261223"></script>
 <script src="ui/lxh-ui.js?v=20261027z" defer></script>
 <style>
   body{padding:48px 16px 80px;}
@@ -111,7 +113,7 @@ function toast(msg){
   clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 1600);
 }
 function copyURL(u){
-  navigator.clipboard.writeText(u).then(() => toast('已复制：' + u)).catch(() => { window.prompt('复制此 URL：', u); });
+  window.IridescentlyFeedback.copyText(u).then(ok => { if (ok) toast('已复制：' + u); });
 }
 function copyBtn(url, label){
   return `<button type="button" class="qc-btn qc-btn--sm" data-u="${esc(url)}" onclick="copyURL(this.dataset.u)">${esc(label || '复制')}</button>`;

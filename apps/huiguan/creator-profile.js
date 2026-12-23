@@ -149,7 +149,7 @@
     const review = button("重新读取公开内容");
     review.hidden = true;
     review.addEventListener("click", async () => {
-      if (!(await window.IridescentlyFeedback.confirm({
+      if (!(await window.IridescentlyFeedback.confirmDialog({
         title: "重新读取公开内容？",
         message: "重新读取会舍弃当前未保存的更改，继续吗？",
         confirmText: "继续读取",
