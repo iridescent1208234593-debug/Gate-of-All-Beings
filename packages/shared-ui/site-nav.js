@@ -54,8 +54,6 @@
       { host: new URL(domains.url('zszm')).hostname, label: '灵境会馆 · 据点经营', path: '/', hash: '#management' }
     ] },
     { title: '其他', items: [
-      { host: new URL(domains.url('huiguan')).hostname, label: '项目介绍', path: '/project.html' },
-      { host: 'github.com', label: 'GitHub 主仓库', path: '/iridescent1208234593-debug/Gate-of-All-Beings', external: true },
       { host: new URL(domains.url('huiguan')).hostname, label: '会馆信息', path: '/info.html' },
       { host: new URL(domains.url('main')).hostname, label: '连接与鸣谢', path: '/connections.html' },
       { host: 'feedback.acgn-world.com', label: '意见反馈', path: '/', external: true },
@@ -148,6 +146,16 @@
     '}',
     '@media(max-width:380px){#qc-nav .qc-links>a{padding:0 5px}}',
     '@media(max-width:880px){#qc-nav .qc-links>a{display:none}#qc-nav .qc-more>summary{font-size:inherit;padding:0 8px}#qc-nav .qc-more-panel .qc-panel-site{display:flex}#qc-nav .qc-more-panel .qc-panel-sites-head{display:block}}',
+    '#qc-nav .qc-more-panel{width:min(370px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:12px;overscroll-behavior:contain;background:var(--qc-nav-ink)}#qc-nav[data-tone="light"] .qc-more-panel{background:var(--qc-nav-paper)}',
+    '#qc-nav .qc-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}',
+    '#qc-nav .qc-directory a{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;border-radius:7px;padding:10px 4px;min-height:46px;line-height:1.35;background:var(--qc-hover);border:1px solid var(--qc-edge);font:600 13px/1.5 system-ui,sans-serif;letter-spacing:0}',
+    '#qc-nav .qc-directory a:hover,#qc-nav .qc-directory a:focus-visible{border-color:var(--qc-mark)}',
+    '#qc-nav .qc-directory svg{width:18px;height:18px;fill:none;stroke:var(--qc-mark);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}',
+    '#qc-nav .qc-directory .repo-stars:empty{display:none}',
+    '#qc-nav .qc-more-panel .qc-panel-group{display:block;padding:12px 10px 5px;margin:4px 0 0;border-top:1px solid var(--qc-edge);color:var(--qc-mark);font-weight:600;letter-spacing:.15em}',
+    '@media(min-width:881px) and (max-width:1120px){#qc-nav .qc-more-panel{left:auto;right:0}}',
+    '@media(max-width:880px){#qc-nav .qc-more-panel{position:fixed;left:8px;top:calc(var(--qc-nav-h) + 4px);max-width:calc(100vw - 16px)}}',
+    '@media(max-width:380px){#qc-nav .qc-directory a{flex-direction:column;gap:3px;font-size:12px}#qc-nav .qc-directory a:last-child{flex-direction:row;flex-wrap:wrap}}',
     'body:has(#qc-nav) #QcAccountBar{display:none}',
     '@media(prefers-reduced-motion:reduce){#qc-nav *{transition:none}}'
   ].join('\n');
@@ -199,8 +207,36 @@
       links.appendChild(link);
     });
     var menu = el('details', 'qc-more');
-    menu.innerHTML = '<summary aria-label="更多去处">更多</summary>';
+    menu.innerHTML = '<summary aria-label="站点目录">目录</summary>';
     var panel = el('div', 'qc-more-panel');
+    var quick = el('div', 'qc-directory');
+    quick.setAttribute('role', 'group');
+    quick.setAttribute('aria-label', '常用入口');
+    [
+      ['罗小黑世界地图', '/map/', 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16'],
+      ['安装众生之门到手机', domains.url('zszm', '/install.html'), 'M7 3H5v18h14V3h-2M12 2v12m-4-4 4 4 4-4m-5 8h2'],
+      ['项目介绍', domains.url('huiguan', '/project.html'), 'M12 6C9 4 6 4 2 5v14q5-2 10 1 5-3 10-1V5q-6-1-10 1v14'],
+      ['GitHub', 'https://github.com/iridescent1208234593-debug/Gate-of-All-Beings', 'M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18']
+    ].forEach(function (entry) {
+      var link = el('a');
+      link.href = entry[1];
+      var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      var path = document.createElementNS(icon.namespaceURI, 'path');
+      path.setAttribute('d', entry[2]);
+      icon.appendChild(path);
+      link.appendChild(icon);
+      link.appendChild(el('span', '', entry[0]));
+      if (entry[0] === 'GitHub') {
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.dataset.repo = '';
+        link.appendChild(el('span', 'repo-stars'));
+      }
+      quick.appendChild(link);
+    });
+    panel.appendChild(quick);
     // 窄屏（≤880px）下顶部站点链接收纳进面板，桌面端隐藏以避免重复。
     panel.appendChild(el('small', 'qc-panel-sites-head', '站点'));
     SITES.forEach(function (site) {

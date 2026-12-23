@@ -4,15 +4,19 @@
 
 <strong>GATE OF ALL BEINGS</strong>
 
-<em>让每一个 OC 都有可以生活的世界，让每一份创作都成为世界的一部分。</em>
+<img src="apps/huiguan/mountains.svg" width="440" alt="月下群山与西木会馆">
+
+**你笔下的角色住在哪里？**
+
+在西木会馆写下第一份角色档案，沿着地图寻找落脚之处，在众生之门与馆友相遇。
 
 基于《罗小黑战记》世界观的非官方、非商业同人共创企划
 
-An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i> — character creation, multiplayer experiences, ecosystem simulation and collaborative worldbuilding.
+An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i>. Create a character, explore the map and meet other creators.
 
-[**进入西木会馆**](https://huiguan.iridescently.cn/)　·　[**开启众生之门**](https://zszm.iridescently.cn/)　·　[**体验 LAB**](https://pc-lab.iridescently.cn/)
+[**西木会馆**](https://huiguan.iridescently.cn/)　·　[**罗小黑世界地图**](https://huiguan.iridescently.cn/map/)　·　[**众生之门**](https://zszm.iridescently.cn/)　·　[**安装到手机**](https://zszm.iridescently.cn/install.html)　·　[**联机 LAB**](https://pc-lab.iridescently.cn/)
 
-[项目总览](#项目总览)　/　[参与共创](#参与共创)　/　[开发入口](#开发入口)　/　[未来路线](docs/project-roadmap.md)　/　[全部文档](docs/README.md)
+[图文介绍](https://huiguan.iridescently.cn/project.html)　/　[项目总览](#项目总览)　/　[参与共创](#参与共创)　/　[开发入口](#开发入口)　/　[未来路线](docs/project-roadmap.md)　/　[全部文档](docs/README.md)
 
 </div>
 
@@ -20,7 +24,7 @@ An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i> �
 
 ## 项目总览
 
-众生之门与西木会馆共同构成一个持续建设的数字同人世界。我们希望创作者可以设计自己的 OC、参与世界构建、和其他馆友互动，也可以把创意转化为可游玩的内容。
+西木会馆收藏原创角色（OC）的故事，众生之门把一部分故事做成可以一起玩的游戏。你可以从一张人设表、一幅画，或一次试玩开始。
 
 | 西木会馆 · 创作与社区 | 众生之门 · 游戏与体验 |
 | :--- | :--- |
@@ -28,7 +32,7 @@ An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i> �
 | 同人创作、作品展示、社区互动 | LAB 联机世界与多端角色扮演 |
 | [进入会馆](https://huiguan.iridescently.cn/) · [同人画廊](https://huiguan.iridescently.cn/fan.html) | [网页玩法](https://zszm.iridescently.cn/) · [浏览器 LAB](https://pc-lab.iridescently.cn/) |
 
-共创协作和工程基础设施服务于两个部分：需求、内容、素材、权限、验收与发布都需要能够长期追踪，而非仅靠一次性活动。
+想为世界添一点新内容？在[讨论区][discussions]分享奇遇点子，在[共创指南](#参与共创)找到适合自己的小组。
 
 > **项目仍在持续开发。** 本仓库是公开主源码仓库，不是生产工作区。源码存在、候选验收、PR 合并、线上部署与客户端发包是不同状态；实际可用性以对应入口及发布记录为准。
 
@@ -39,6 +43,8 @@ An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i> �
 | 我想…… | 从这里开始 |
 | --- | --- |
 | 创建角色、整理 OC 设定 | [西木会馆](https://huiguan.iridescently.cn/) |
+| 了解企划与共创方式 | [项目介绍](https://huiguan.iridescently.cn/project.html) |
+| 探索各地会馆 | [罗小黑世界地图](https://huiguan.iridescently.cn/map/) |
 | 欣赏同人作品 | [同人画廊](https://huiguan.iridescently.cn/fan.html) |
 | 进入众生之门的网页玩法 | [众生之门](https://zszm.iridescently.cn/) |
 | 与馆友联机探索 | [LAB 浏览器版](https://pc-lab.iridescently.cn/) |
@@ -64,7 +70,7 @@ An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i> �
 
 **全组协作入口：** [各组制作标准](docs/production/README.md) · [协作与文档索引](docs/production/collaboration-readable-intake.md) · [工单接口验收](docs/guild-work-orders-sources.md) · [素材登记](docs/asset-registry.md) · [项目鸣谢](docs/项目鸣谢/README.md)。
 
-当前全组工单与主仓中文动态候选入口已通过 [#324][pr324] 合入源码；[分组目录与工作台 #325][pr325] 在 2026-12-12 核对时仍在审核。历史美术工单与新全组流程须保持兼容，正式成员、权限、数据连接和部署需独立验收。现有制作标准包含历史决策，执行时以所属组和负责人最新确认的制度为准；人工共创与 AI 实验不混淆。
+全组工单与主仓中文动态入口 [#324][pr324]、分组目录与工作台 [#325][pr325] 均已合入源码。历史美术工单与新全组流程须保持兼容，正式成员、权限、数据连接和部署需独立验收。现有制作标准包含历史决策，执行时以所属组和负责人最新确认的制度为准；人工共创与 AI 实验不混淆。
 
 **反馈流程：** 先查 [现有 Issue][issues]，再提交[问题或提案][new-issue]；交付前明确范围、验收标准、素材来源与授权。未经授权的私有作品、成员资料和生产数据不得进入公开仓库。
 

@@ -1,0 +1,44 @@
+/* Keep directory links in the document flow, clear of the opening sequence. */
+.hall-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin: 1rem 0 .6rem;
+}
+.hall-links a, .project-main a.repo-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: .55em;
+  padding: .6rem 1rem;
+  font: 600 .9rem/1.3 system-ui,sans-serif;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  color: inherit;
+  text-decoration: none;
+}
+.hall-links a:hover, .project-main a.repo-link:hover { box-shadow: 0 0 0 1px currentColor; }
+.hall-links a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.hall-links a.repo-link, .project-main a.repo-link {
+  background: #163c34; /* ui-color: 会馆墨绿底色 */
+  color: #fffcf1; /* ui-color: 暖白文字 */
+  border-color: #93aea3; /* ui-color: 深浅背景分界 */
+}
+.hall-links .repo-stars, .project-main .repo-stars {
+  border-inline-start: 1px solid rgb(255 255 255 / 28%);
+  padding-inline-start: .6em;
+  color: #ffdb88; /* ui-color: 仓库金星 */
+  font-variant-numeric: tabular-nums;
+}
+#archiveRoom .hall-links .hall-map {
+  color: #24302a; /* ui-color: 地图标题 */
+  background: #f2ddb1; /* ui-color: 旧图纸 */
+}
+@media(max-width:560px) {
+  #archiveRoom .hall-links { display: grid; grid-template-columns: 1fr 1.35fr; }
+  #archiveRoom .hall-links .hall-map { grid-column: 1 / -1; }
+  #archiveRoom .hall-links a { padding-inline: .45rem; font-size: .84rem; }
+}

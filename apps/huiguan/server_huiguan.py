@@ -49,6 +49,7 @@ from account_email import init_schema as init_email_schema, handle_email, EMAIL_
 from account_recovery import init_schema as init_recovery_schema, handle_recovery
 from account_profile import init_schema as init_profile_schema, get_profile, set_account_avatar, valid_asset_url, store_avatar_image as normalize_avatar_image
 import game_saves
+import project_github
 import account_progress
 import legal_consent
 import onboarding_progress
@@ -2282,6 +2283,8 @@ class Handler(BaseStaticHandler):
             return self._api_sso_login()
         if path in ("/", "/cb", "/api/callback") and (qs.get("code") or qs.get("error") or qs.get("state")):
             return self._api_callback(qs)
+        if path == "/api/project/github":
+            return self._json(200, project_github.counts())
         if path == "/api/site-info":
             return self._api_site_info()
         if path == "/api/user":
