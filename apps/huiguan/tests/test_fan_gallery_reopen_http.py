@@ -1,8 +1,9 @@
 """Run as a separate process: python -B this_file.py. Synthetic loopback only."""
-from contextlib import closing
+from contextlib import closing, ExitStack
 from pathlib import Path
 import json
 import http.client
+import logging
 import os
 import sys
 import tempfile
@@ -11,7 +12,9 @@ import threading
 
 def run():
  root = Path(__file__).resolve().parents[3]
- with tempfile.TemporaryDirectory(prefix='gallery-history-http-fixture-') as d:
+ with tempfile.TemporaryDirectory(prefix='gallery-history-http-fixture-') as d, ExitStack() as cleanup:
+  # This fixture runs in its own process. Windows cannot remove an open observer log.
+  cleanup.callback(logging.shutdown)
   for k in list(os.environ):
    if k.startswith(('IRIDESCENTLY_','LAB_','USSO_','HX_','TURNSTILE_')): os.environ.pop(k)
   os.environ.update(IRIDESCENTLY_STORAGE_ROOT=str(Path(d)/'synthetic-storage'), IRIDESCENTLY_ENVIRONMENT='test')
