@@ -6,6 +6,19 @@ const path = require('node:path');
 const { chromium, devices } = require('playwright');
 const root = path.resolve(__dirname, '../public');
 const repo = path.resolve(__dirname, '../../..');
+// Both public entry points must request the same versioned pair even when the
+// CDN still holds the previous unversioned installation guide.
+const versions = new Set();
+for (const file of [path.join(root, '../index.html'), path.join(root, 'install.html')]) {
+  const html = fs.readFileSync(file, 'utf8');
+  for (const asset of ['/install.css', '/install.js']) {
+    const ref = html.split('"').find(value => value.startsWith(asset));
+    const version = ref && new URL(ref, 'http://localhost').searchParams.get('v');
+    assert(version, file + ' needs a version for ' + asset);
+    versions.add(version);
+  }
+}
+assert.equal(versions.size, 1, 'the hall and guide must use matching installation assets');
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/') {

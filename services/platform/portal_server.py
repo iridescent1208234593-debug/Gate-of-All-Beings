@@ -266,6 +266,10 @@ def route(host, path):
     # 世界地图（world-map 模块）：独立路径，任意站点域名下都可访问
     if p in ('/map', '/map/'):
         return StaticHandler, {"root": str(MODULES_DIR / "world-map"), "strip": "/map", "spa": "/index.html"}
+    # /map/ uses the same hashed bundles on every site. Route just the map
+    # assets before host-specific handlers (including the hall and OC sites).
+    if p.startswith("/app/modules/world-map/assets/"):
+        return StaticHandler, {"root": str(MODULES_DIR / "world-map" / "assets"), "strip": "/app/modules/world-map/assets"}
     if h == "huiguan":
         return huiguan.Handler, {}
     if h == "oc":
