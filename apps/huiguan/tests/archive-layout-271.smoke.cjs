@@ -72,6 +72,12 @@ async function checkIdle(page, mobile) {
   await grid.locator('.archive-door:not([inert]) .door-main[aria-expanded="false"]').first().waitFor();
   await settleGrid(page);
   assert.equal(await grid.getAttribute('data-selected'), null);
+  const mark = page.locator('.archive-room-mark');
+  await mark.evaluate(img => img.decode());
+  const logo = await mark.boundingBox();
+  const title = await page.locator('.archive-room-heading h2').boundingBox();
+  assert(logo.width > 0 && logo.width === logo.height && logo.x + logo.width <= title.x,
+    'the complete square hall mark sits beside the archive title');
   assert.equal(await grid.locator('.door-sub').count(), 0, 'the extra floating tab must stay removed');
   const columns = await grid.locator('.archive-door').evaluateAll(nodes => nodes.map(node => {
     const { top, bottom, width } = node.getBoundingClientRect();
@@ -108,19 +114,21 @@ async function checkSelected(page, key, mobile) {
   await page.locator('.archive-door-grid[data-selected="' + key + '"]').waitFor();
   await settleGrid(page);
   assert.equal(await door(page, key).getAttribute('aria-expanded'), 'true');
-  const active = await page.locator('.archive-door[data-door="' + key + '"]').boundingBox();
-  const edges = await page.locator('.archive-door:not([data-door="' + key + '"])').evaluateAll(nodes => nodes.map(node => {
+  // Measure all three pages in one frame, even during the scrolling transition.
+  const pages = await page.locator('.archive-door').evaluateAll(nodes => nodes.map(node => {
     const main = node.querySelector('.door-main');
     const { width, height, bottom, x, y } = node.getBoundingClientRect();
     const style = getComputedStyle(node);
     return {
-      width, height, bottom, x, y,
+      key: node.dataset.door, width, height, bottom, x, y,
       writing: getComputedStyle(main).writingMode,
       visible: main.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !main.disabled && !main.closest('[inert]'),
       bodyHidden: node.querySelector('.archive-body').inert,
       position: style.position,
     };
   }));
+  const active = pages.find(p => p.key === key);
+  const edges = pages.filter(p => p.key !== key);
   assert.equal(edges.length, 2);
   for (const edge of edges) {
     assert(edge.visible && edge.bodyHidden, 'only the other pages’ contents collapse, their buttons stay available');
