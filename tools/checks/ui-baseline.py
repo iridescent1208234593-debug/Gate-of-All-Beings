@@ -33,9 +33,12 @@ class Styles(HTMLParser):
     def __init__(self):
         super().__init__()
         self.urls = set()
+        self.modules = set()
 
     def handle_starttag(self, tag, attrs):
         attr = dict(attrs)
+        if tag == "script" and attr.get("type") == "module":
+            self.modules.add((attr.get("src") or "").split("?")[0])
         if tag == "link" and "stylesheet" in (attr.get("rel") or "").split() and "disabled" not in attr:
             self.urls.add((attr.get("href") or "").split("?")[0])
 
@@ -45,9 +48,18 @@ def has_layout(path, html):
     links.feed(html)
     if path.startswith("apps/huiguan-lab/"):
         return "/static/entry.css" in links.urls
-    return any(url == "/shared/shared-ui/entry.css" or
-               (url.startswith(".") and (ROOT / path).parent.joinpath(url).resolve() == SHARED / "entry.css")
-               for url in links.urls)
+    if "/shared/shared-ui/entry.css" in links.urls:
+        return True
+    # A Vite dev server cannot serve ../../packages as a raw HTML URL. Follow
+    # the actual script entry and let Vite resolve the workspace import.
+    for src in links.modules:
+        if not re.fullmatch(r"/src/[\w/-]+\.[jt]sx?", src):
+            continue
+        script = (ROOT / path).parent / src[1:]
+        if script.is_file() and re.search(r"""^\s*import\s+['"]@lxh/shared-ui/entry\.css['"]""",
+                                         script.read_text("utf-8"), re.M):
+            return True
+    return False
 
 
 def git(*args):

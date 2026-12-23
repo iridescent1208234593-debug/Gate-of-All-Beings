@@ -1,3 +1,4 @@
+import '@lxh/shared-ui/entry.css';
 import './style.css';
 import { getCurrentLanguage, translate } from './i18n.js';
 

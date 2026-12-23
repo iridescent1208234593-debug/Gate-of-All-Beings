@@ -1,3 +1,4 @@
+import '@lxh/shared-ui/entry.css';
 import { mountEcologyImport } from './ui/ecologyImport.js';
 import { mountHubBridge } from './systems/hubBridge.js';
 import '@lxh/shared-ui/lxh-ui.css';

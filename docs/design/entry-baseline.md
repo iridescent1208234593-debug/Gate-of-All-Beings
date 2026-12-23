@@ -12,7 +12,7 @@
 <p class="entry-state" role="alert">暂时无法读取列表。<button type="button" class="entry-action">重试</button></p>
 ```
 
-- Vite 的 `apps/<模块>/index.html` 使用 `../../packages/shared-ui/entry.css`，让构建器打包实际依赖。LAB 使用 `/static/entry.css`，公开网关和本机管理端都只增加指定样式文件。其他静态入口由门户的 `/shared/` 提供。
+- Vite 的 `index.html` 指向的入口脚本使用 `import '@lxh/shared-ui/entry.css';`，让构建器打包实际依赖。LAB 使用 `/static/entry.css`，公开网关和本机管理端都只增加指定样式文件。其他静态入口由门户的 `/shared/` 提供。
 - 主操作使用 `.entry-action`。沿用现有控件时映射 `--page-action`、`--page-on-action`、`--page-radius`、`--page-tap`。输入和反馈沿用 [共享组件](../../packages/shared-ui/README.md)。优先使用 `--ling-*` 或 `--page-*`；美术、数据专色可在同一 CSS 行用 `/* ui-color: 说明 */` 标出来源。
 - 内容到达后移除忙碌状态。重试只重新读取当前内容，切换页签后丢弃旧请求结果。把用户内容写进 `textContent`，不要拼入 HTML。
 - PR 检查固定入口、门户新增模块、`apps/` 与 `packages/shared-ui/` 中的新增 HTML、样式文件中每个六位 HEX 色值的新增次数。独立于站点的模板可写 `<!-- ui-standalone: 原因 -->`。该检查不覆盖历史内联样式或游戏绘制代码。

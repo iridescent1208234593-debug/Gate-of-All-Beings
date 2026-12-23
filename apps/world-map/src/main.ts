@@ -1,3 +1,4 @@
+import '@lxh/shared-ui/entry.css';
 import * as THREE from "three";
 import { createVectorAtlas } from "./vector-atlas";
 import { ATLAS_NODES, MAP_SIZE, normalizedPosition, type AtlasNode } from "./nodes";
