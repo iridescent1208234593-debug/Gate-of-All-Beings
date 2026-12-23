@@ -22,21 +22,16 @@ async function main() {
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);
     await page.setContent('<div id="honorBox"></div><div id="err"></div><button class="limit-apply">x</button>');
+    await page.addStyleTag({path: path.resolve(__dirname, '../../../packages/shared-ui/feedback.css')});
+    await page.addScriptTag({path: path.resolve(__dirname, '../../../packages/shared-ui/feedback.js')});
     await page.addScriptTag({content: [
       section(html, 'function escapeHtml(', 'let selfInfo'),
       section(html, 'async function loadHonorRequests(', 'async function loadSupplements('),
       section(html, 'function bindQueueActions(', 'bindQueueActions(document);'),
       `window.adminCalls = [];
-       window.confirmCalls = [];
        window.adminPost = async (url, payload) => {
          window.adminCalls.push([url, payload]);
          return false;
-       };
-       window.IridescentlyFeedback = {
-         confirmDialog: async options => {
-           window.confirmCalls.push(options);
-           return true;
-         },
        };
        window.fetch = async () => ({
          ok: true,
@@ -59,16 +54,18 @@ async function main() {
     const button = page.locator('#honorBox button[data-approve="true"]');
     assert.equal(await button.textContent(), '通过改名');
     assert.equal(await button.getAttribute('data-request-type'), 'rename');
+    const dialog = page.locator('dialog.qc-dialog[open]');
     await button.click();
-    await page.waitForFunction(() => window.adminCalls.length === 1);
+    assert.equal(await dialog.locator('h3').textContent(), '妖王改名申请');
+    assert.match(await dialog.locator('p').textContent(), /通过.*改名申请/);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => window.adminCalls), []);
 
-    const observed = await page.evaluate(() => ({
-      confirm: window.confirmCalls[0],
-      call: window.adminCalls[0],
-    }));
-    assert.equal(observed.confirm.title, '妖王改名申请');
-    assert.match(observed.confirm.message, /通过改名该改名申请/);
-    assert.deepEqual(observed.call, ['/api/admin/honor/decide', {id: 88, approve: true}]);
+    await button.click();
+    await dialog.locator('[data-role="confirm"]').click();
+    await page.waitForFunction(() => window.adminCalls.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.adminCalls[0]),
+      ['/api/admin/honor/decide', {id: 88, approve: true}]);
 
     console.log('PASS 馆长端改名：标签、旧新值、理由、按钮、审核动作');
   } finally {

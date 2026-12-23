@@ -170,8 +170,8 @@ git diff --check
 
 ### 妖王加冕与改名
 
-- 首次加冕走 `POST /api/honor/claim`；已是妖王后再次加冕会被拒绝，不再覆盖别称和理由。
-- 已是妖王后改名走 `POST /api/honor/rename`，必须填写新别称和理由，并进入馆长审核；不会因理由较长而自动通过。
+- 首次加冕走 `POST /api/honor/claim`；已是妖王后，重复加冕、改领荣誉长老和批准旧加冕申请均返回 409。旧申请仍可驳回。
+- 已是妖王后改名走 `POST /api/honor/rename`，必须填写新别称和理由，并进入馆长审核；不会因理由较长而自动通过。批准时只更新别称，原加冕自述保留，改名理由单独记在申请中。
 - `honor_requests` 用 `request_type` 区分 `claim` / `rename`，并保留 `old_alias`、`old_reason`、`reviewed_by_*` 和 `reviewed_at`。旧库启动时只补列，历史待审行按 `claim` 读取。
 - 首次加冕因自述超过 50 字而自动通过时，也会保留一条已处理记录和旧值；自动通过没有人类审核人，`reviewed_by_*` 留空。
 

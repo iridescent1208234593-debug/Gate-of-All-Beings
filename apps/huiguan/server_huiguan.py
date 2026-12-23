@@ -4645,8 +4645,8 @@ class Handler(BaseStaticHandler):
             self._json(400, {"error": "参数错误"}); return
         cur = self._get_honor(ident)
         # 加冕是一次性动作；重复提交会覆盖已有别称与理由，改名必须另走人工处理。
-        if honor == "yaowang" and cur["honor_kind"] == "yaowang":
-            self._json(409, {"error": "你已经是妖王，不能重复加冕；如需修改别称，请联系馆长处理。"}); return
+        if cur["honor_kind"] == "yaowang":
+            self._json(409, {"error": "你已经是妖王，如需修改别称，请选择「申请改名」并等待馆长审核。"}); return
         if cur["honor_pending"]:
             self._json(409, {"error": "你已有一份待审核的头衔申请，请耐心等待"}); return
         if honor == "elder_honor":
@@ -4744,17 +4744,23 @@ class Handler(BaseStaticHandler):
             request_type = (row["request_type"] or "claim")
             if approve:
                 target = {"kind": row["kind"], "uid": row["uid"]}
+                if row["kind"] == "local":
+                    current = conn.execute("SELECT honor_kind, honor_reason FROM local_users WHERE uid=?",
+                                           (row["uid"],)).fetchone()
+                else:
+                    current = conn.execute("SELECT honor_kind, honor_reason FROM user_flags WHERE kind='usso' AND uid=?",
+                                           (row["uid"],)).fetchone()
+                is_yaowang = current is not None and current["honor_kind"] == "yaowang"
                 if request_type == "rename":
-                    if row["kind"] == "local":
-                        current = conn.execute("SELECT honor_kind FROM local_users WHERE uid=?", (row["uid"],)).fetchone()
-                    else:
-                        current = conn.execute("SELECT honor_kind FROM user_flags WHERE kind='usso' AND uid=?",
-                                               (row["uid"],)).fetchone()
-                    if not current or current["honor_kind"] != "yaowang":
+                    if not is_yaowang:
                         conn.close()
                         self._json(409, {"error": "该用户当前不是妖王，改名申请已失效"}); return
-                    self._write_honor(conn, target, "yaowang", row["alias"] or "", row["reason"] or "")
+                    # 改名理由只属于这份申请，原加冕自述不随别称变化。
+                    self._write_honor(conn, target, "yaowang", row["alias"] or "", current["honor_reason"] or "")
                 else:
+                    if is_yaowang:
+                        conn.close()
+                        self._json(409, {"error": "该用户已经是妖王，请驳回旧申请并提醒本人申请改名"}); return
                     self._write_honor(conn, target, row["honor_kind"], row["alias"] or "", row["reason"] or "")
             updated = conn.execute(
                 "UPDATE honor_requests SET status=?, reviewed_by_kind=?, reviewed_by_uid=?, reviewed_at=? "

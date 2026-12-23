@@ -22,17 +22,15 @@ async function main() {
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);
     await page.setContent('<div id="roleLine"></div><button class="limit-apply">apply</button>');
+    await page.addStyleTag({path: path.resolve(__dirname, '../../../packages/shared-ui/feedback.css')});
+    await page.addScriptTag({path: path.resolve(__dirname, '../../../packages/shared-ui/feedback.js')});
     await page.addScriptTag({content: [
       section(html, 'function escapeHtml(', '// 配色颜色'),
       section(html, 'function renderRoleLine(', 'function ensureElderChooser('),
       section(html, 'async function openHonorRename(', 'async function applyElder('),
       `window.toasts = [];
        window.calls = [];
-       window.answers = [];
        function showToast(kind, message, ms) { window.toasts.push([kind, message, ms]); }
-       window.IridescentlyFeedback = {
-         prompt: async () => window.answers.length ? window.answers.shift() : null,
-       };
        window.fetch = async (url, options) => {
          window.calls.push({url, options});
          return {ok: true, json: async () => ({ok: true, status: 'pending'})};
@@ -48,16 +46,31 @@ async function main() {
     assert.equal(await page.locator('#roleLine button').textContent(), '申请改名');
     assert.equal(await page.locator('#roleLine button').getAttribute('onclick'), 'openHonorRename()');
 
-    // 取消第一个弹窗：不应发请求，按钮还在。
-    await page.evaluate(() => { window.answers = [null]; });
+    const dialog = page.locator('dialog.qc-dialog[open]');
+    const input = dialog.locator('input');
+    async function submitRename(alias, reason) {
+      await page.locator('#roleLine button').click();
+      await input.fill(alias);
+      await dialog.locator('[data-role="confirm"]').click();
+      assert.match(await dialog.locator('p').textContent(), /为什么/);
+      if (reason === null) {
+        await page.keyboard.press('Escape');
+        return;
+      }
+      await input.fill(reason);
+      await dialog.locator('[data-role="confirm"]').click();
+    }
+
+    // 在任一步取消都不提交。
     await page.locator('#roleLine button').click();
-    await page.waitForTimeout(50);
+    assert.equal(await input.getAttribute('placeholder'), '旧王');
+    await page.keyboard.press('Escape');
+    await submitRename('新王', null);
     assert.deepEqual(await page.evaluate(() => window.calls), []);
     assert.equal(await page.locator('#roleLine button').count(), 1);
 
     // 正常提交：把别称和理由送到接口，随后进入“改名审核中”。
-    await page.evaluate(() => { window.answers = ['新王', '这是改名理由']; });
-    await page.locator('#roleLine button').click();
+    await submitRename('新王', '这是改名理由');
     await page.waitForFunction(() => window.calls.length === 1);
     const call = await page.evaluate(() => window.calls[0]);
     assert.equal(call.url, '/api/honor/rename');
@@ -84,14 +97,13 @@ async function main() {
       currentUser.honor_pending_type = '';
       window.calls = [];
       window.toasts = [];
-      window.answers = ['另一个王', '另一个理由'];
       window.fetch = async (url, options) => {
         window.calls.push({url, options});
         return {ok: true, json: async () => ({ok: false, error: '你已有一份待审核的头衔申请'})};
       };
       renderRoleLine();
     });
-    await page.locator('#roleLine button').click();
+    await submitRename('另一个王', '另一个理由');
     await page.waitForFunction(() => window.calls.length === 1);
     const failed = await page.evaluate(() => ({
       pending: currentUser.honor_pending,

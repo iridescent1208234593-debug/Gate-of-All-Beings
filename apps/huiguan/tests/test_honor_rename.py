@@ -135,6 +135,13 @@ class HonorRenameTest(unittest.TestCase):
         self.assertEqual(status, 200, result)
         return client
 
+    def reviewer(self):
+        # 同一个临时馆长可处理多份申请，避免测试账户总量触发注册限流。
+        if not hasattr(type(self), "_reviewer"):
+            type(self)._reviewer = self.client_for("honor_admin")
+            self.promote_admin("honor_admin")
+        return type(self)._reviewer
+
     def promote_admin(self, username):
         with closing(sqlite3.connect(str(self.db_path), timeout=10)) as conn:
             conn.execute("UPDATE local_users SET role='admin' WHERE username=?", (username,))
@@ -158,8 +165,7 @@ class HonorRenameTest(unittest.TestCase):
         self.assertEqual(row, ("claim", "", ""))
 
     def test_legacy_pending_claim_approval_for_usso(self):
-        admin = self.client_for("legacy_admin")
-        self.promote_admin("legacy_admin")
+        admin = self.reviewer()
         status, listing = admin.call("/api/admin/honor-requests")
         self.assertEqual(status, 200, listing)
         request = next(q for q in listing["requests"] if q["name"] == "历史待审")
@@ -193,8 +199,7 @@ class HonorRenameTest(unittest.TestCase):
             "('usso', 'usso-rename', 'USSO 改名', 'yaowang', '新 USSO 王', 'USSO 改名理由', "
             "'pending', '2026-01-03T00:00:00+08:00', 'rename', '旧 USSO 王', '旧 USSO 理由')")
 
-        admin = self.client_for("usso_admin")
-        self.promote_admin("usso_admin")
+        admin = self.reviewer()
         status, listing = admin.call("/api/admin/honor-requests")
         self.assertEqual(status, 200, listing)
         request = next(q for q in listing["requests"] if q["name"] == "USSO 改名")
@@ -207,7 +212,7 @@ class HonorRenameTest(unittest.TestCase):
         flag = self.fetchone(
             "SELECT honor_kind, honor_alias, honor_reason FROM user_flags "
             "WHERE kind='usso' AND uid='usso-rename'")
-        self.assertEqual(flag, ("yaowang", "新 USSO 王", "USSO 改名理由"))
+        self.assertEqual(flag, ("yaowang", "新 USSO 王", "旧 USSO 理由"))
         audit = self.fetchone(
             "SELECT status, old_alias, old_reason, reviewed_by_kind, reviewed_by_uid, reviewed_at "
             "FROM honor_requests WHERE id=?", (request["id"],))
@@ -226,8 +231,7 @@ class HonorRenameTest(unittest.TestCase):
         self.assertEqual(status, 200, result)
         self.assertEqual(result.get("status"), "pending")
 
-        admin = self.client_for("claim_admin")
-        self.promote_admin("claim_admin")
+        admin = self.reviewer()
         _, listing = admin.call("/api/admin/honor-requests")
         request = next(q for q in listing["requests"] if q["name"] == "claim_pending")
         self.assertEqual(request["request_type"], "claim")
@@ -279,8 +283,7 @@ class HonorRenameTest(unittest.TestCase):
         })
         self.assertEqual(status, 409, result)
 
-        admin = self.client_for("rename_admin")
-        self.promote_admin("rename_admin")
+        admin = self.reviewer()
         status, result = admin.call("/api/admin/honor-requests")
         self.assertEqual(status, 200, result)
         request = next(q for q in result["requests"] if q["name"] == "rename_owner")
@@ -292,7 +295,7 @@ class HonorRenameTest(unittest.TestCase):
         self.assertEqual(status, 200, result)
         status, user = owner.call("/api/user")
         self.assertEqual(user.get("honor_alias"), "新别称")
-        self.assertEqual(user.get("honor_reason"), "这是改名理由")
+        self.assertEqual(user.get("honor_reason"), old_reason)
         self.assertFalse(user.get("honor_pending"))
 
         row = self.fetchone(
@@ -316,8 +319,7 @@ class HonorRenameTest(unittest.TestCase):
         status, result = owner.call("/api/honor/rename", {"alias": "被拒别称", "reason": "想改名"})
         self.assertEqual(status, 200, result)
 
-        admin = self.client_for("rename_rej_admin")
-        self.promote_admin("rename_rej_admin")
+        admin = self.reviewer()
         _, listing = admin.call("/api/admin/honor-requests")
         request = next(q for q in listing["requests"] if q["name"] == "rename_reject")
         status, result = admin.call("/api/admin/honor/decide", {"id": request["id"], "approve": False})
@@ -331,6 +333,32 @@ class HonorRenameTest(unittest.TestCase):
         self.assertEqual(row[0], "rejected")
         self.assertTrue(row[1])
         self.assertTrue(row[2])
+
+    def test_claim_cannot_replace_yaowang_or_approve_stale_claim(self):
+        owner = self.client_for("title_owner")
+        reason = "加冕" * 30
+        status, data = owner.call("/api/honor/claim", {
+            "honor": "yaowang", "alias": "青山", "reason": reason,
+        })
+        self.assertEqual(status, 200, data)
+        status, data = owner.call("/api/honor/claim", {"honor": "elder_honor"})
+        self.assertEqual(status, 409, data)
+        _, user = owner.call("/api/user")
+        uid = str(user["user_id"])
+        # 旧版本可能留有已加冕者的待审加冕申请。它仍可驳回。
+        self.execute(
+            "INSERT INTO honor_requests (kind, uid, name, honor_kind, alias, reason, status, created_at) "
+            "VALUES ('local', ?, 'title_owner', 'yaowang', '新别称', '过期待审', 'pending', '2026-01-04')", (uid,))
+        request_id, = self.fetchone(
+            "SELECT id FROM honor_requests WHERE kind='local' AND uid=? AND status='pending'", (uid,))
+        admin = self.reviewer()
+        for approve, expected in ((True, 409), (False, 200)):
+            status, data = admin.call("/api/admin/honor/decide", {"id": request_id, "approve": approve})
+            self.assertEqual(status, expected, data)
+        _, user = owner.call("/api/user")
+        self.assertEqual((user["honor_kind"], user["honor_alias"], user["honor_reason"]),
+                         ("yaowang", "青山", reason))
+        self.assertFalse(user["honor_pending"])
 
     def test_non_yaowang_cannot_rename(self):
         client = self.client_for("not_yaowang")
