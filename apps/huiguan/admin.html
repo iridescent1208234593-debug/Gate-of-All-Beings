@@ -315,7 +315,7 @@ async function loadHonorRequests() {
 async function decideHonor(id, approve, requestType) {
   const rename = requestType === 'rename';
   const verb = approve ? (rename ? '通过改名' : '加冕') : '驳回';
-  if (!await IridescentlyFeedback.confirmDialog({ title: rename ? '妖王改名申请' : '妖王申请', message: `确定要${verb}该${rename ? '改名' : '妖王'}申请吗？`, confirmText: verb, danger: !approve })) return;
+  if (!await IridescentlyFeedback.confirmDialog({ title: rename ? '妖王改名申请' : '妖王申请', message: `确定要${approve ? '通过' : '驳回'}该${rename ? '改名' : '加冕'}申请吗？`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/honor/decide', { id, approve })) loadHonorRequests();
 }
 

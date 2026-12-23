@@ -2223,7 +2223,7 @@ async function claimHonor(honor, extra, done) {
   } catch (e) { showToast('error', '⚠ 网络错误，请稍后再试', 5000); }
 }
 async function openHonorRename() {
-  const alias = await window.IridescentlyFeedback.prompt({
+  const alias = await window.IridescentlyFeedback.promptDialog({
     title: '申请妖王改名',
     message: '新的妖王别称（8 字内）：',
     placeholder: currentUser.honor_alias || '例如：北境妖王',
@@ -2232,7 +2232,7 @@ async function openHonorRename() {
   const newAlias = alias.trim();
   if (!newAlias) { showToast('error', '新别称不能为空', 3500); return; }
   if ([...newAlias].length > 8) { showToast('error', '妖王别称最多 8 个字', 3500); return; }
-  const reason = await window.IridescentlyFeedback.prompt({
+  const reason = await window.IridescentlyFeedback.promptDialog({
     title: '申请妖王改名',
     message: '为什么要改这个别称？（至少 2 个字）：',
     placeholder: '写写新的威名、领地或传说……',
