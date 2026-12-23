@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/shared/shared-ui/entry.css">
   <title>众生排行榜</title>
   <link rel="stylesheet" href="/shared/shared-ui/lxh-ui.css">
   <style>
@@ -40,11 +41,13 @@
     .chain-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
     .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: thin; }
     .tabs button { flex: none; border: 1px solid var(--line); background: var(--paper); color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; min-height: 36px; }
-    .tabs button[aria-selected="true"] { background: var(--hud); border-color: var(--hud); color: #f6f1e3; }
+    .tabs button[aria-selected="true"] { background: var(--page-action); border-color: var(--page-action); color: var(--page-on-action); }
+    .tabs button, .back, .claim { min-height: var(--page-tap); border-radius: var(--page-radius); }
+    .tabs button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
     .board-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
     .board-head h2 { margin: 0; font-size: 18px; color: var(--ink); }
     ol.rows { list-style: none; margin: 0; padding: 0; }
-    ol.rows li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 10px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--line); }
+    ol.rows li:not(.entry-state) { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 10px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--line); }
     ol.rows li:first-child { border-top: 0; }
     ol.rows li.me { background: rgba(192, 139, 60, .12); border-radius: 8px; }
     .rank { font-weight: 700; color: var(--ink); text-align: center; }
@@ -52,7 +55,6 @@
     .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .name small { color: var(--dim); margin-left: 6px; }
     .score { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); white-space: nowrap; }
-    .empty { padding: 20px 0; text-align: center; color: var(--dim); }
     .rules { font-size: 13px; color: var(--dim); }
     .rules summary { cursor: pointer; color: var(--text); }
   </style>
@@ -67,7 +69,7 @@
   <section class="card ranking-board">
     <div class="tabs" role="tablist" data-choice-navigation="tabs" id="tabs" aria-label="选择排行榜"></div>
     <div class="board-head"><h2 id="board-title">排行榜</h2><span class="muted" id="board-metric"></span></div>
-    <ol class="rows" id="rows"><li class="empty">加载中……</li></ol>
+    <ol class="rows" id="rows"><li class="entry-state" role="status" aria-busy="true">加载中……</li></ol>
     <p class="muted" id="mine"></p>
   </section>
   <aside class="ranking-sections">
@@ -163,7 +165,9 @@
     }
   }
 
+  let pendingBoard = 0;
   async function loadBoard(board) {
+    const request = ++pendingBoard;
     current = board;
     for (const b of $('tabs').children) {
       const selected = b.dataset.board === board;
@@ -171,13 +175,16 @@
       b.tabIndex = selected ? 0 : -1;
     }
     history.replaceState(null, '', '?board=' + encodeURIComponent(board));
-    $('rows').innerHTML = '<li class="empty">加载中……</li>';
+    $('rows').innerHTML = '<li class="entry-state" role="status" aria-busy="true">加载中……</li>';
+    $('board-title').textContent = $('tabs').querySelector('[aria-selected="true"]')?.textContent || '排行榜';
+    $('board-metric').textContent = '';
     $('mine').textContent = '';
     try {
       const data = await fetchLeaderboard(board);
+      if (pendingBoard !== request) return;
       $('board-title').textContent = data.name;
       $('board-metric').textContent = '按' + data.metric + '排名';
-      if (!data.rows.length) { $('rows').innerHTML = '<li class="empty">还没有人上榜，来做第一个吧。</li>'; }
+      if (!data.rows.length) { $('rows').innerHTML = '<li class="entry-state" role="status">还没有人上榜，来做第一个吧。</li>'; }
       else $('rows').innerHTML = data.rows.map(r => {
         const score = board === 'level' ? `Lv.${r.score} <small class="muted">${r.points} 分</small>` : `${r.score} ${esc(data.unit)}`;
         const extra = board === 'level' ? '' : `<small>Lv.${r.level}${r.wins ? ' · 胜 ' + r.wins : ''}</small>`;
@@ -187,8 +194,13 @@
       if (data.mine) $('mine').textContent = `你的名次：第 ${data.mine.rank} 名 · ${board === 'level' ? 'Lv.' + data.mine.score : data.mine.score + ' ' + data.unit}`;
       else if (!data.logged_in) $('mine').textContent = '登录会馆账号后可以上榜。';
       else $('mine').textContent = board === 'level' ? '还没有积分，玩一局就能上榜。' : '你还没有这个玩法的成绩。';
-    } catch (error) {
-      $('rows').innerHTML = `<li class="empty">${esc(error.message || '排行榜暂时打不开')}</li>`;
+    } catch {
+      if (pendingBoard !== request) return;
+      $('rows').innerHTML = '<li class="entry-state" role="alert">排行榜暂时打不开。<button type="button" class="entry-action">重试</button></li>';
+      $('rows').querySelector('button').onclick = () => {
+        $('tabs').querySelector('[aria-selected="true"]')?.focus();
+        loadBoard(board);
+      };
     }
   }
 
@@ -196,6 +208,19 @@
   if (!boards.some(b => b.board === current)) current = 'level';
   $('tabs').innerHTML = boards.map(b => `<button type="button" role="tab" data-board="${esc(b.board)}">${esc(b.name)}</button>`).join('');
   $('tabs').addEventListener('click', event => { const b = event.target.closest('button'); if (b) loadBoard(b.dataset.board); });
+  $('tabs').addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const tabs = Array.from($('tabs').children);
+    const i = tabs.indexOf(event.target);
+    if (i < 0) return;
+    const positions = {ArrowLeft: (i + tabs.length - 1) % tabs.length,
+      ArrowRight: (i + 1) % tabs.length, Home: 0, End: tabs.length - 1};
+    const next = tabs[positions[event.key]];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+    next.click();
+  });
   loadMe();
   loadChains();
   loadBoard(current);

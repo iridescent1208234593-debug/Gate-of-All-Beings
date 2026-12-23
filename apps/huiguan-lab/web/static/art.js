@@ -16,7 +16,7 @@
   canvas.onpointermove = e => { if (drawing) stroke(e); };
   canvas.onpointerup = canvas.onpointercancel = () => { drawing=false; last=null; };
   $('clearDrawing').onclick = async () => {
-    if (await window.IridescentlyFeedback.confirm({
+    if (await window.IridescentlyFeedback.confirmDialog({
       title: '清空画布？',
       message: '清空当前画布？',
       confirmText: '清空',
@@ -48,14 +48,50 @@
   }
   $('up').onclick = () => { const f=$('file').files[0]; if(f) upload(f,f.name); };
   $('uploadDrawing').onclick = () => canvas.toBlob(blob => upload(blob,'画布-'+new Date().toLocaleTimeString()+'.png'),'image/png');
+  let listVersion = 0;
   async function list() {
-    const r=await fetch('/api/art/approved',{credentials:'same-origin'}); if(!r.ok) return;
-    const d=await r.json(); $('list').replaceChildren();
-    for(const a of d.assets) {
-      const tile=document.createElement('div'); tile.className='tile';
-      const img=new Image(); img.src='/api/art/file/'+a.id; img.style.cssText='max-width:100%;max-height:120px';
-      const label=document.createElement('span'); label.textContent=a.category+' · '+a.filename;
-      tile.append(img,label); $('list').append(tile);
+    const version = ++listVersion;
+    const status = document.createElement('div');
+    status.className = 'entry-state';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-busy', 'true');
+    status.textContent = '正在读取素材…';
+    $('list').replaceChildren(status);
+    try {
+      const r = await fetch('/api/art/approved', {credentials:'same-origin'});
+      if (!r.ok) throw Error();
+      const { assets } = await r.json();
+      if (version !== listVersion) return;
+      if (!Array.isArray(assets)) throw Error();
+      if (!assets.length) {
+        status.textContent = '还没有通过审核的素材。可以上传图片，或直接在上方画布创作。';
+        return;
+      }
+      const tiles = assets.map(a => {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        const img = new Image();
+        img.src = '/api/art/file/' + a.id;
+        img.alt = '';
+        img.style.cssText = 'max-width:100%;max-height:120px';
+        const label = document.createElement('span');
+        label.textContent = a.category + ' · ' + a.filename;
+        tile.append(img, label);
+        return tile;
+      });
+      $('list').replaceChildren(...tiles);
+    } catch {
+      if (version !== listVersion) return;
+      status.setAttribute('role', 'alert');
+      status.textContent = '暂时无法读取素材，请检查网络后重试。';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'entry-action';
+      retry.textContent = '重试';
+      retry.onclick = list;
+      status.append(retry);
+    } finally {
+      status.removeAttribute('aria-busy');
     }
   }
   if(!admin) list();

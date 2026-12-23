@@ -1,3 +1,4 @@
+import '@lxh/shared-ui/entry.css';
 import { loadWorld, saveWorld } from './core/persistence.js';
 import { mountSpacePanel } from './ui/spacePanel.js';
 const events = new AbortController();

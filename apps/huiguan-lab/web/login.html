@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>西木会馆 LAB</title>
 <link rel="stylesheet" href="/static/lab.css">
+<link rel="stylesheet" href="/static/entry.css">
 </head>
 <body class="gate">
 <main class="card">
@@ -14,7 +15,7 @@
   <p class="lede">用你的西木会馆账户登录。会馆和 LAB 是同一个账户，不需要另外注册。</p>
 
   <section id="direct-account-entry" class="primary" hidden>
-    <button type="button" id="direct-account-start">用西木会馆账户登录</button>
+    <button type="button" class="entry-action" id="direct-account-start">用西木会馆账户登录</button>
     <button type="button" id="direct-account-restore" class="secondary" hidden>用此设备上的旧档进入</button>
     <p id="direct-account-status" class="status" role="status" aria-live="polite"></p>
     <ol class="steps">
@@ -25,7 +26,7 @@
   </section>
 
   <section id="account-entry" hidden>
-    <button type="button" id="account-start">用西木会馆账户登录</button>
+    <button type="button" class="entry-action" id="account-start">用西木会馆账户登录</button>
     <p id="account-hint" class="status" aria-live="polite"></p>
     <a id="account-approve" class="button-link" rel="noopener noreferrer" target="_blank" hidden>打开会馆网站确认</a>
     <p class="fine">会馆账号须另外开通 LAB 测试资格。普通登录不会自动绑定旧档。</p>

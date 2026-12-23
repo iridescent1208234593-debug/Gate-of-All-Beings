@@ -7,6 +7,9 @@ func run(script: Script, timed: bool, batch: bool) -> Dictionary:
 	var ws = script.new()
 	ws.me_pid = "self"
 	ws.upsert_player({"pid": "other", "x": 0.0, "z": 0.0})
+	# The welcome sample is stamped at engine uptime. Replay starts at t = 0
+	# in both implementations, even when importing the project took seconds.
+	ws.players["other"]["samples"][0][0] = 0.0
 	var i := 0
 	var prior := 0.0
 	var stopped := 0

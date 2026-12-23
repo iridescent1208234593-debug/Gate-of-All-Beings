@@ -86,6 +86,13 @@
     input.hidden = true;
     form.appendChild(input);
 
+    var copy = document.createElement('textarea');
+    copy.id = 'qc-dialog-copy';
+    copy.className = 'qc-dialog__input';
+    copy.readOnly = true;
+    copy.hidden = true;
+    form.appendChild(copy);
+
     var actions = document.createElement('div');
     actions.className = 'qc-dialog__actions';
 
@@ -106,7 +113,8 @@
     document.body.appendChild(dialogEl);
 
     dialogEl.addEventListener('click', function (ev) {
-      if (!dialogEl.open) return;
+      // Keyboard activation synthesizes a click at (0, 0) on the button.
+      if (!dialogEl.open || ev.target !== dialogEl) return;
       var rect = dialogEl.getBoundingClientRect();
       var outside = ev.clientX < rect.left || ev.clientX > rect.right ||
         ev.clientY < rect.top || ev.clientY > rect.bottom;
@@ -115,6 +123,9 @@
       }
     });
 
+    // Do not also close a page popover or trigger a game shortcut behind the modal.
+    dialogEl.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
+    dialogEl.addEventListener('keyup', function (ev) { ev.stopPropagation(); });
     return dialogEl;
   }
 
@@ -122,7 +133,7 @@
     var opts = typeof rawOpts === 'string' ? { message: rawOpts } : (rawOpts || {});
     var dlg = ensureDialog();
     if (activeFinish) {
-      activeFinish(mode === 'prompt' ? null : false, true);
+      activeFinish(undefined, true);
     } else if (dlg.open) {
       dlg.close('cancel');
     }
@@ -134,6 +145,7 @@
     var bodyEl = dlg.querySelector('#qc-dialog-body');
     var labelEl = dlg.querySelector('.qc-dialog__label');
     var inputEl = dlg.querySelector('#qc-dialog-input');
+    var copyEl = dlg.querySelector('#qc-dialog-copy');
     var cancelBtn = dlg.querySelector('[data-role="cancel"]');
     var confirmBtn = dlg.querySelector('[data-role="confirm"]');
     var form = dlg.querySelector('form');
@@ -145,18 +157,22 @@
     confirmBtn.textContent = opts.confirmText || '确定';
     confirmBtn.className = 'qc-dialog__btn ' + (opts.danger ? 'qc-dialog__btn--danger' : 'qc-dialog__btn--primary');
 
-    if (mode === 'prompt') {
-      labelEl.hidden = false;
+    copyEl.hidden = mode !== 'copy';
+    cancelBtn.hidden = mode === 'copy';
+    labelEl.hidden = mode === 'confirm';
+    labelEl.htmlFor = mode === 'copy' ? copyEl.id : inputEl.id;
+    inputEl.disabled = mode !== 'prompt';
+    inputEl.hidden = mode !== 'prompt';
+    if (mode === 'copy') {
+      labelEl.textContent = '复制内容';
+      copyEl.value = opts.defaultValue;
+    } else if (mode === 'prompt') {
       labelEl.textContent = opts.inputLabel || opts.title || '输入内容';
-      inputEl.hidden = false;
       inputEl.type = opts.inputType || 'text';
       inputEl.placeholder = opts.placeholder || '';
       inputEl.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
     } else {
-      labelEl.hidden = true;
       labelEl.textContent = '';
-      inputEl.hidden = true;
-      inputEl.value = '';
     }
 
     return new Promise(function (resolve) {
@@ -173,6 +189,7 @@
         dlg.removeEventListener('close', onClose);
         var resolvedVal = val === undefined ? (mode === 'prompt' ? null : false) : val;
         inputEl.value = '';
+        copyEl.value = '';
         if (shouldClose && dlg.open) {
           dlg.close(resolvedVal === true || typeof resolvedVal === 'string' ? 'confirm' : 'cancel');
         }
@@ -211,8 +228,18 @@
       dlg.addEventListener('cancel', onDialogCancel);
       dlg.addEventListener('close', onClose);
 
-      dlg.showModal();
-      if (mode === 'prompt') {
+      try {
+        dlg.showModal();
+      } catch (error) {
+        // Older embedded browsers must never silently approve an operation.
+        finish(undefined, false);
+        toast('此浏览器无法打开对话框，请在支持的浏览器中重试。', { tone: 'error' });
+        return;
+      }
+      if (mode === 'copy') {
+        copyEl.focus();
+        copyEl.select();
+      } else if (mode === 'prompt') {
         inputEl.focus();
         inputEl.select();
       } else if (opts.danger) {
@@ -231,7 +258,23 @@
     return openModal('prompt', opts);
   }
 
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      await openModal('copy', {
+        title: '手动复制',
+        message: '请按 Ctrl+C、⌘C 或长按选中文字进行复制。',
+        defaultValue: text,
+        confirmText: '关闭',
+      });
+      return false;
+    }
+  }
+
   window.IridescentlyFeedback = {
+    copyText: copyText,
     toast: toast,
     confirmDialog: confirmDialog,
     promptDialog: promptDialog,

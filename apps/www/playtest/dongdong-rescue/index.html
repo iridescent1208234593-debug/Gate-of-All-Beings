@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="/shared/shared-ui/entry.css">
 <title>冬冬拯救行动模拟器</title>
 <style>
 :root{
@@ -3767,7 +3768,7 @@ html,body{
             renderMineBar(mineEl, '尚未在本榜留名（关闭无敌通关即自动登榜）');
           }
           if (!rows || !rows.length) {
-            listEl.innerHTML = '<div style="padding:26px;text-align:center;color:#7D93A8;">暂无通关记录，快来抢占榜一！</div>';
+            listEl.innerHTML = '<div class="entry-state" role="status" data-ling-theme="night">暂无通关记录，快来抢占榜一！</div>';
             return;
           }
           listEl.innerHTML = rows.slice(0, SHOW_TOP).map(r => `
@@ -3795,7 +3796,7 @@ html,body{
       renderMineBar(mineEl, localTxt);
 
       if (!all.length) {
-        listEl.innerHTML = '<div style="padding:26px;text-align:center;color:#7D93A8;">暂无通关记录，快来抢占榜一！</div>';
+        listEl.innerHTML = '<div class="entry-state" role="status" data-ling-theme="night">暂无通关记录，快来抢占榜一！</div>';
         return;
       }
       listEl.innerHTML = all.slice(0, SHOW_TOP).map((r, i) => `

@@ -6,7 +6,14 @@ const vm = require("node:vm");
 async function check() {
   const calls = [];
   const environment = {
-    window: { prompt: (title, initial) => { calls.push([title, initial]); return "手机昵称"; } },
+    window: {
+      IridescentlyFeedback: {
+        async promptDialog({ title, defaultValue }) {
+          calls.push([title, defaultValue]);
+          return "手机昵称";
+        },
+      },
+    },
     navigator: { maxTouchPoints: 2 },
     matchMedia: () => ({ matches: true }),
     document: {
@@ -20,8 +27,13 @@ async function check() {
   assert.equal(lab.isMobile(), true);
   environment.navigator.maxTouchPoints = 0;
   assert.equal(lab.isMobile(), false);
-  assert.equal(lab.promptText("昵称", "已有名字"), "手机昵称");
+  const nickname = () => new Promise(resolve => lab.promptText("昵称", "已有名字", resolve));
+  assert.equal(await nickname(), "手机昵称");
   assert.deepEqual(calls.shift(), ["昵称", "已有名字"]);
+  environment.window.IridescentlyFeedback.promptDialog = async () => null;
+  assert.equal(await nickname(), null);
+  delete environment.window.IridescentlyFeedback;
+  assert.equal(await nickname(), null);
   let result;
   await lab.landscape((ok, message) => { result = { ok, message }; });
   assert.equal(result.ok, true);
@@ -33,7 +45,7 @@ async function check() {
   environment.screen.orientation.lock = async () => { throw new Error("not allowed"); };
   await lab.landscape((ok, message) => { result = { ok, message }; });
   assert.equal(result.ok, false);
-  console.log("PASS browser helpers: touch detection, native text entry, landscape and fallback");
+  console.log("PASS browser helpers: touch detection, shared text entry and cancellation, landscape and fallback");
 }
 
 check().catch(error => { console.error(error); process.exitCode = 1; });

@@ -122,7 +122,7 @@
       if (kind.value && (rows.length > 24 || rows.some((row) => !row.group || !row.duty || row.group.length > 40 || row.duty.length > 60))) {
         throw new Error("最多 24 项分工，每行须填写分组（40 字以内）与职责（60 字以内）。");
       }
-      if (!kind.value && membership && !(await window.IridescentlyFeedback.confirm({
+      if (!kind.value && membership && !(await window.IridescentlyFeedback.confirmDialog({
         title: "清除共创身份？",
         message: "清除该账户的共创身份与分工？这不会改变账户或 LAB 权限。",
         confirmText: "确认清除",
@@ -186,7 +186,7 @@
         throw new Error("无账户署名须先确认本人同意公开。");
       }
       if (!owner && item?.approved && item.public_consent && !consent.checked &&
-          !(await window.IridescentlyFeedback.confirm({
+          !(await window.IridescentlyFeedback.confirmDialog({
             title: "撤下公开署名？",
             message: "未重新确认本人同意。保存后将撤下这条公开署名，继续吗？",
             confirmText: "继续保存",

@@ -449,3 +449,12 @@ def test_public_static_serves_shared_feedback(gateway):
     js = httpx.get(gateway.base + "/static/feedback.js", timeout=5)
     assert css.status_code == 200 and ".qc-dialog" in css.text
     assert js.status_code == 200 and "IridescentlyFeedback" in js.text
+
+
+def test_shared_entry_stylesheets(gateway):
+    for origin in (gateway.admin, gateway.base):
+        for name, marker in (("entry", ".entry-state"), ("tokens", "--page-action"), ("lingxi", "--ling-accent")):
+            response = httpx.get(f"{origin}/static/{name}.css", timeout=5)
+            assert response.status_code == 200 and marker in response.text
+            assert response.headers["content-type"].startswith("text/css")
+        assert httpx.get(origin + "/static/site-nav.js", timeout=5).status_code == 404

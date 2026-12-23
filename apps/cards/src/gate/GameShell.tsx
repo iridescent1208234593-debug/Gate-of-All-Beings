@@ -135,7 +135,7 @@ function GateFlow() {
       <LoadBoundary page><Suspense fallback={<div className="gate-transition-black" aria-hidden="true" />}>
       {profile.loading || (!profile.resolved && profile.error) ? <div className="qc-loading qc-loading--page" role={profile.error ? 'alert' : 'status'}>
         {profile.error || '正在读取玩家资料…'}
-        {profile.error && <button type="button" onClick={() => void profile.refresh()}>重新读取</button>}
+        {profile.error && <button type="button" className="entry-action" onClick={() => void profile.refresh()}>重新读取</button>}
       </div> : creatingNew ? phase !== 'onboarding' ? null : <PlayerOnboarding key={`new:${accountScope(profile.account)}`} initialIdentity={{ ...EMPTY_IDENTITY }}
           onComplete={finishNew} onCancel={() => { setCreatingNew(false); returnToGate(); }} />
       : identityComplete(profile.identity) && appActive ? <GameApp onReturnGate={returnToGate} onCreateIdentity={createWithOpening} onReady={revealAppWhenReady} /> :
@@ -143,7 +143,7 @@ function GateFlow() {
           onComplete={finishIdentity} onCancel={returnToGate} /> : null}
       </Suspense></LoadBoundary>
       {accountReminder && !profile.account.logged_in && <AccountLinkReminder onContinue={() => setAccountReminder(false)} />}
-      {entered && profile.resolved && profile.error && <div className="gate-profile-status" role="status">{profile.error}<button type="button" onClick={() => void profile.refresh()}>重试</button></div>}
+      {entered && profile.resolved && profile.error && <div className="gate-profile-status" role="status">{profile.error}<button type="button" className="entry-action" onClick={() => void profile.refresh()}>重试</button></div>}
     </div>}
     {gateVisible && <EntryGate leaving={leaving} paused={orientation.blocked} onEnter={enter} onSkip={enter} onFirstFrame={onIntroReady} />}
     {doorVisible && <DoorScene onFlashStart={() => music.setInside(true)} onReveal={() => { setDoorRevealed(true); beginAppTransition(); }} onFinish={() => { beginAppTransition(); setPhase('destination'); setDoorRevealed(false); }} />}

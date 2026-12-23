@@ -17,8 +17,8 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261207">
-<script src="/design-system/ui/feedback.js?v=20261207" defer></script>
+<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261223">
+<script src="/design-system/ui/feedback.js?v=20261223" defer></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1635,7 +1635,7 @@ function renderAuthBar(user) {
 async function renameUser() {
   if (!window.currentUser || !currentUser.logged_in) return;
   const cur = currentUser.nickname || currentUser.username || '';
-  const raw = await window.IridescentlyFeedback.prompt({
+  const raw = await window.IridescentlyFeedback.promptDialog({
     title: '修改昵称',
     message: '输入新昵称（全站唯一，每 3 天可改一次）：',
     defaultValue: cur,
@@ -2255,12 +2255,12 @@ async function openHonorRename() {
   } catch (e) { showToast('error', '⚠ 网络错误，改名申请未提交', 5000); }
 }
 async function applyElder() {
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '申请【长老】',
     message: '申请【长老】前请确认：\n1. 已加入西木会馆交流群（QQ群：878029597，微信群二维码见页脚/画廊）；\n2. 长老/编辑权限可修改、删除站内的官方角色资料，请务必谨慎，避免误删数据。\n确认继续申请？',
     confirmText: '继续申请',
   }))) return;
-  const rawMsg = await window.IridescentlyFeedback.prompt({
+  const rawMsg = await window.IridescentlyFeedback.promptDialog({
     title: '申请长老说明',
     message: '申请长老的理由（选填，300 字内）：',
     placeholder: '选填，300 字内',
@@ -3113,7 +3113,7 @@ async function handleColorChange(scheme) {
   const toggle = document.getElementById('autoImportToggle');
   // 用户已手动填写 + 选到带数据的配色 → 弹窗确认，确认后导入并自动取消勾选
   if (formDirty && data) {
-    if (await window.IridescentlyFeedback.confirm({
+    if (await window.IridescentlyFeedback.confirmDialog({
       title: '自动导入角色设定？',
       message: '配色「' + scheme.name + '」关联角色「' + data.name + '」，自动导入会覆盖你已填写的内容。是否导入？',
       confirmText: '导入覆盖',
@@ -3525,7 +3525,7 @@ async function deleteUserScheme(id, ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
   const us = USER_SCHEMES.find(s => s.id === id);
   if (!us) return;
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '删除配色？',
     message: '确定删除配色「' + us.name + '」吗？删除后不可恢复。',
     confirmText: '删除',
@@ -4443,7 +4443,7 @@ function restoreIdx(i) {
 }
 async function purgeIdx(i) {
   const t = loadTrash(); const item = t[i]; if (!item) return;
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '彻底删除人设？',
     message: '彻底删除「' + item.code + ' · ' + item.name + '」？不可恢复。',
     confirmText: '彻底删除',
@@ -4457,7 +4457,7 @@ async function delChar(i) {
   const all = loadAll();
   const item = all[i];
   if (!item) return;
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '移入垃圾箱？',
     message: '将「' + item.code + ' · ' + item.name + '」移入垃圾箱？3 天内可恢复，逾期自动彻底删除。',
     confirmText: '移入垃圾箱',
@@ -4482,7 +4482,7 @@ function restoreChar(code) {
   if (currentUser) saveCharactersToServer(all).catch(() => showToast('error', '同步失败，本地内容已保留。'));
 }
 async function purgeChar(code) {
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '彻底删除人设？',
     message: '彻底删除该人设？此操作不可恢复。',
     confirmText: '彻底删除',
@@ -4493,7 +4493,7 @@ async function purgeChar(code) {
 }
 
 async function clearAll() {
-  if (!(await window.IridescentlyFeedback.confirm({
+  if (!(await window.IridescentlyFeedback.confirmDialog({
     title: '清空全部人设登记？',
     message: '确定清空全部人设登记吗？此操作不可撤销。',
     confirmText: '确认清空',
@@ -4561,7 +4561,7 @@ if (new URLSearchParams(location.search).get('openauth')) initialLoginCheck.then
 <script src="/homepage.js?v=20261027z"></script>
 <script src="/shared/shared-ui/site-nav.js?v=directory-20261223"></script>
 <script src="/homepage-chrome.js?v=20261027z"></script>
-<script src="/homepage-content.js?v=20261126a"></script>
+<script src="/homepage-content.js?v=20261223"></script>
 <script src="/original-image-viewer.js?v=20261027z"></script>
 <script src="/homepage-registration.js?v=20261027z"></script>
 <script src="/shared/shared-ui/guide.js?v=20261125a"></script>

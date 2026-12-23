@@ -2,7 +2,7 @@
 let inboxRows = [], inboxOwner = null, inboxBusy = false, tourOpen = false;
 let feedbackDialogEl = null, feedbackNextSession = 0, feedbackActiveSession = 0, feedbackActiveFinish = null;
 function openFeedbackDialog({ kind, title, message, confirmText = "确认", cancelText = "取消", placeholder = "", defaultValue = "", danger = false }) {
-  if (feedbackActiveFinish) feedbackActiveFinish(kind === "prompt" ? null : false);
+  if (feedbackActiveFinish) feedbackActiveFinish();
   if (!feedbackDialogEl || !feedbackDialogEl.isConnected) {
     feedbackDialogEl = document.createElement("dialog");
     feedbackDialogEl.className = "order-feedback-dialog";
@@ -58,7 +58,7 @@ function openFeedbackDialog({ kind, title, message, confirmText = "确认", canc
 
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (value) => {
+    const finish = (value = kind === "prompt" ? null : false) => {
       if (settled || sessionId !== feedbackActiveSession) return;
       settled = true;
       feedbackActiveSession = 0;
@@ -70,7 +70,8 @@ function openFeedbackDialog({ kind, title, message, confirmText = "确认", canc
       resolve(value);
     };
     const onCancel = (ev) => { ev.preventDefault(); finish(kind === "prompt" ? null : false); };
-    const onClose = () => finish(kind === "prompt" ? null : false);
+    // A previous prompt's close event may arrive after the next step opened.
+    const onClose = () => { if (!dlg.open) finish(); };
     const onBackdrop = (ev) => {
       if (ev.target !== dlg) return;
       const r = dlg.getBoundingClientRect();
@@ -83,7 +84,7 @@ function openFeedbackDialog({ kind, title, message, confirmText = "确认", canc
     okBtn.onclick = () => finish(kind === "prompt" ? inputEl.value : true);
     if (inputEl) {
       inputEl.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") { ev.preventDefault(); finish(inputEl.value); }
+        if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); finish(inputEl.value); }
       });
     }
     dlg.addEventListener("cancel", onCancel);
@@ -524,7 +525,7 @@ async function renderCollaboration() {
   }
   const request = Symbol();
   renderCollaboration.request = request;
-  list.textContent = "正在读取共创工单…";
+  list.innerHTML = '<p class="entry-state" role="status" aria-busy="true">正在读取共创工单…</p>';
   const [groups, orders, memberships, routes, roster, templates, history] = await Promise.all(
     ["groups", "work_orders", "group_members", "handoff_templates", "roster_review", "group_order_templates", "group_order_events"]
       .map((table) => client.from("guild_" + table).select(table === "group_order_events"
@@ -535,13 +536,14 @@ async function renderCollaboration() {
   );
   if (renderCollaboration.request !== request || viewer !== user?.id || view !== page) return;
   if ([groups, orders, memberships, routes, roster].some((result) => result.error)) {
-    list.innerHTML = groupDirectory(directoryPreview.map((name) => ({name})), groupScope) + '<p class="panel">正式工单服务暂不可用，未变更任何记录。可先使用原工作区。</p>';
+    list.innerHTML = groupDirectory(directoryPreview.map((name) => ({name})), groupScope) + '<p class="entry-state" role="alert">正式工单服务暂不可用，未变更任何记录。可先使用原工作区。<button type="button" class="entry-action" id="retry-group-orders">重试</button></p>';
+    $("#retry-group-orders").onclick = () => renderCollaboration();
     return;
   }
   const optionalTables = [templates, history];
   const currentWorkflow = optionalTables.every((result) => !result.error);
   if (optionalTables.some(({ error }) => error && !["42P01", "PGRST205", "42501"].includes(error.code))) {
-    list.textContent = "共创工单权限或数据服务异常，请重新登录后重试。";
+    list.innerHTML = '<p class="entry-state" role="alert">共创工单权限或数据服务异常，请重新登录后重试。</p>';
     return;
   }
   const admin = profile?.active && profile.role === "admin";
@@ -628,7 +630,7 @@ async function renderCollaboration() {
       <label>工单状态<select id="group-order-status"><option value="">全部状态</option>${Object.entries(labels).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join("")}</select></label>
       <label>查找工单<input id="group-order-search" type="search" placeholder="标题、组别或验收标准"></label>
     </div>
-    <h3>工单</h3><p id="group-order-empty" hidden>没有符合条件的工单。</p>
+    <h3>工单</h3><p id="group-order-empty" class="entry-state" role="status" hidden>没有符合条件的工单。<button type="button" class="entry-action" id="reset-group-filters">清空筛选</button></p>
     ${visibleOrders.map((order) => `<article class="group-order-card" data-order-status="${esc(order.status)}">
       <div class="group-order-heading"><strong>${esc(order.title)}</strong><span class="tag group-order-status ${order.status === "done" ? "done" : order.status === "review" ? "submitted" : ""}">${managed(order) && order.status === "ready" ? "待认领" : labels[order.status] || "未知状态"}</span></div>
       ${managed(order) ? `<small>工单 #${Number(order.id)} · 版本 ${Number(order.revision)}</small>` : ""}
@@ -646,7 +648,7 @@ async function renderCollaboration() {
       ${admin && !managed(order) && order.status === "draft" ? `<button class="outline" data-edit-order="${order.id}">编辑</button>` : ""}
       ${actions(order).map(([status, label]) =>
         `<button class="outline" data-order="${order.id}" data-status="${status}">${label}</button>`).join("")}
-    </article>`).join("") || "<p>暂无可查看的共创工单。</p>"}
+    </article>`).join("") || '<p class="entry-state" role="status">暂无可查看的共创工单。</p>'}
     <details><summary>组别（${groups.data.length}）</summary><ul>
       ${groups.data.map((group) => `<li>${esc(group.name)} · ${esc(group.organization_status)}</li>`).join("")}
     </ul></details>
@@ -674,6 +676,11 @@ async function renderCollaboration() {
     count.textContent = found + " 份工单";
   }
   statusInput.onchange = searchInput.oninput = filterCards;
+  $("#reset-group-filters").onclick = () => {
+    statusInput.value = searchInput.value = "";
+    filterCards();
+    searchInput.focus();
+  };
 
   function requestFor(button, fields) {
     const key = JSON.stringify(fields);
@@ -963,7 +970,7 @@ function render() {
   );
   $("#list").innerHTML =
     (MOBILE.matches ? waterfall(cards, tasks) : cards.join("")) ||
-    '<div class="empty">这里暂时没有任务。<br>可以换个筛选，或去公告栏认领喜欢的任务。</div>';
+    '<div class="entry-state" role="status">这里暂时没有任务。<br>可以换个筛选，或去公告栏认领喜欢的任务。</div>';
 }
 function accessMessage() {
   if (accessLoad === "error") return "账号状态读取失败，请检查网络后刷新重试。";
@@ -2281,7 +2288,7 @@ function renderGallery() {
       const n = k === "all" ? all.length : all.filter(item => matches(item, k)).length;
       return k === "all" || n ? `<button data-gallery-filter="${k}" class="${galleryFilter === k ? "selected" : ""}">${label}<span>${n}</span></button>` : "";
     })
-    .join("")}</div>${shown.length ? `<div class="work-grid">${shown.map(workTile).join("")}</div>` : '<div class="empty">还没有交上来的稿件～<br>第一张会挂在这里。</div>'}${!demo && !user ? '<p class="muted gallery-note">登录后可以看作品原图 ✧</p>' : ""}</div>`;
+    .join("")}</div>${shown.length ? `<div class="work-grid">${shown.map(workTile).join("")}</div>` : '<div class="entry-state" role="status">还没有交上来的稿件～<br>第一张会挂在这里。</div>'}${!demo && !user ? '<p class="muted gallery-note">登录后可以看作品原图 ✧</p>' : ""}</div>`;
   document.querySelectorAll("[data-gallery-filter]").forEach(
     (b) =>
       (b.onclick = () => {

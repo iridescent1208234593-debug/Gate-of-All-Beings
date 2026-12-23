@@ -1,3 +1,4 @@
+import '@lxh/shared-ui/entry.css';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import GameShell from './gate/GameShell';

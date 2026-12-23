@@ -15,6 +15,7 @@ export default {
   // 关闭 symlink 解析，让 CSS url(../images/...) 保持相对路径，避免 vite 生成 @fs 路径被 403
   resolve: {
     symlinks: false,
+    alias: { '/shared/shared-ui': sharedUiRoot },
   },
   server: {
     host: '127.0.0.1',

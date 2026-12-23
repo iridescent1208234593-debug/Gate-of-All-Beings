@@ -138,10 +138,10 @@ export default class SplashScreen extends Component {
 				<ul class="Options">
 					${hasRun() || loadSharedRun()
 						? html`
-							<li><button autofocus onClick=${props.onContinue}>继续游戏</button></li>
-							<li><button autofocus onClick=${startGame}>新游戏</a></li>
+							<li><button class="entry-action" autofocus onClick=${props.onContinue}>继续游戏</button></li>
+							<li><button class="entry-action" autofocus onClick=${startGame}>新游戏</button></li>
 				`
-							: html`<li><button autofocus onClick=${startGame}>开始</a></li>`}
+							: html`<li><button class="entry-action" autofocus onClick=${startGame}>开始</button></li>`}
 					<li><button onClick=${props.onLingzhiXiuxing}>灵质修行</button></li>
 					<li><a class="Button" href="collection.html">世界观图鉴</a></li>
 					<li><button onClick=${() => this.setState({showTutorial: !state.showTutorial})}>新手教程</a></li>

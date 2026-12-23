@@ -1107,7 +1107,7 @@
   }
 
   async function confirmDiscard() {
-    return !state.dirty || await window.IridescentlyFeedback.confirm({
+    return !state.dirty || await window.IridescentlyFeedback.confirmDialog({
       title: "放弃未保存的改动？",
       message: "当前档案有未保存的改动，刷新后会丢失。继续？",
       confirmText: "继续",

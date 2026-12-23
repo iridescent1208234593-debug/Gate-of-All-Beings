@@ -19,7 +19,7 @@ const BattleLog = ({log}) => {
 	const entries = log || []
 	if (!entries.length) {
 		return html`<div class="BattleLog">
-			<p class="BattleLog-empty">尚无战况记录。打出第一张牌，开启你的重生之旅。</p>
+			<p class="BattleLog-empty entry-state" role="status">尚无战况记录。打出第一张牌，开启你的重生之旅。</p>
 		</div>`
 	}
 	return html`

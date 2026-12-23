@@ -4,6 +4,7 @@
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="/shared/shared-ui/entry.css">
 <title>众生之门 · 聚灵</title>
 <link rel="stylesheet" href="juling-ui.css">
 <style>body:has(> .juling-ui) { margin: 0; }</style>
@@ -28,7 +29,7 @@
         <section class="card" id="meCard"><h2 id="meTitle">我的状态</h2><div id="meBody"></div></section>
       </div>
     </div>
-    <section class="card action-card" id="actionCard" hidden><h2>本回合 · 修行</h2><p id="actionError" class="error" role="status" hidden></p><div class="actions" id="actions"></div></section>
+    <section class="card action-card" id="actionCard" hidden><h2>本回合 · 修行</h2><p id="actionError" class="error" role="alert" hidden></p><div class="actions" id="actions"></div></section>
     <section class="card log-card" id="logCard" hidden><h2>聚灵纪事</h2><div class="log" id="log"></div></section>
   </div>
   <div class="overlay hidden" id="overlay" role="dialog" aria-label="聚灵" aria-modal="true"><div class="box" id="overlayBox"></div></div>
@@ -186,7 +187,7 @@ function showStart(){
       <input type="range" id="diffSlider" min="1" max="5" value="3" oninput="onDiff(this.value)">
       <div class="muted">难度越高，生灵散逸越快。</div>
     </div>
-    <p id="startError" class="error" role="status" hidden></p>
+    <p id="startError" class="error" role="alert" hidden></p>
     <button type="button" class="primary" onclick="start()">降临森林，开始聚灵</button>`);
 }
 function onDiff(v){document.getElementById('diffLabel').textContent={1:'简单',2:'较易',3:'普通',4:'较难',5:'困难'}[v];}

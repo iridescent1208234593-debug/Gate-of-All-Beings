@@ -5,18 +5,35 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.resolve(__dirname, '../../..');
-const migratedFiles = [
-  'apps/huiguan/admin.html',
-  'apps/huiguan/char.html',
-  'apps/huiguan/gallery.html',
-  'apps/huiguan-lab/web/static/admin.js',
-];
-
-for (const rel of migratedFiles) {
-  const src = fs.readFileSync(path.join(root, rel), 'utf8');
-  const match = src.match(/\b(alert|confirm|prompt)\s*\(/);
-  assert.equal(match, null, `${rel} still contains native dialog call: ${match && match[0]}`);
+// Scan actual entry code, including inline scripts. PWA install events, LXHUI
+// methods and the local character selection handlers are not browser dialogs.
+function checkEntries(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!entry.name.startsWith('.') && !['dist', 'build', 'node_modules', 'tests', 'third_party'].includes(entry.name)) {
+        checkEntries(file);
+      }
+      continue;
+    }
+    if (!entry.isFile() || !/\.(html|[cm]?js|jsx|ts|tsx)$/.test(entry.name)) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    for (const match of src.matchAll(/(?<![\w$.])(?:(window|globalThis|self)\s*\.\s*)?(alert|confirm|prompt)\s*\(/g)) {
+      if (!match[1] && match[2] === 'confirm' && /function\s+confirm\s*\(/.test(src)) continue;
+      assert.fail(path.relative(root, file) + ': native dialog call ' + match[0]);
+    }
+    for (const match of src.matchAll(/\bIridescentlyFeedback\??\.(\w+)\s*\(/g)) {
+      assert(['confirmDialog', 'promptDialog', 'copyText', 'toast'].includes(match[1]),
+        path.relative(root, file) + ': unknown feedback method ' + match[1]);
+    }
+    if (entry.name.endsWith('.html') && /IridescentlyFeedback|(?:creator-profile|creator-admin|homepage-content|fan-history|coc|static\/art|static\/admin)\.js/.test(src)) {
+      assert.match(src, /<script [^>]*src="[^"]*\/feedback\.js/, file + ' needs feedback.js');
+      assert.match(src, /<link [^>]*href="[^"]*\/feedback\.css/, file + ' needs feedback.css');
+    }
+  }
 }
+checkEntries(path.join(root, 'apps'));
+checkEntries(path.join(root, 'packages'));
 
 const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -34,15 +51,29 @@ const html = `<!DOCTYPE html>
 </html>`;
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/') {
+  const url = req.url.split('?')[0];
+  const lab = {
+    '/art': 'art.html',
+    '/static/lab.css': 'static/lab.css',
+    '/static/art.js': 'static/art.js',
+    '/lab-bridge.js': 'play/lab-bridge.js',
+  };
+  if (url === '/api/art/approved') return res.end('{"assets":[]}');
+  if (Object.hasOwn(lab, url)) {
+    const type = url === '/art' ? 'text/html' : url.endsWith('.css') ? 'text/css' : 'text/javascript';
+    res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+    return res.end(fs.readFileSync(path.join(root, 'apps/huiguan-lab/web', lab[url])));
+  }
+  if (url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(html);
   }
-  if (req.url === '/feedback.css') {
+  const asset = url.replace(/^\/static\//, '/');
+  if (['/feedback.css', '/entry.css', '/tokens.css', '/lingxi.css'].includes(asset)) {
     res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
-    return res.end(fs.readFileSync(path.join(root, 'packages/shared-ui/feedback.css')));
+    return res.end(fs.readFileSync(path.join(root, 'packages/shared-ui', asset)));
   }
-  if (req.url === '/feedback.js') {
+  if (asset === '/feedback.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(root, 'packages/shared-ui/feedback.js')));
   }
@@ -61,9 +92,15 @@ const server = http.createServer((req, res) => {
     for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       const context = await browser.newContext({ viewport: vp, locale: 'zh-CN' });
       const page = await context.newPage();
+      page.setDefaultTimeout(5000);
       const errors = [];
+      page.on('response', response => {
+        if (response.status() >= 400 && /\.(?:css|js)(?:\?|$)/.test(response.url())) errors.push(response.url());
+      });
+      page.on('dialog', async dialog => { errors.push('native ' + dialog.type()); await dialog.dismiss(); });
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(base + '/');
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--page-tap').trim()), '44px');
 
       // 1. Toast XSS safety, roles, error close button & duration:0 persistence
       await page.evaluate(() => {
@@ -92,6 +129,8 @@ const server = http.createServer((req, res) => {
       }));
       const dlg = page.locator('dialog.qc-dialog[open]');
       await dlg.waitFor();
+      assert.equal(await dlg.locator('input').isVisible(), false, 'hidden input leaked into confirmation');
+      assert.equal(await dlg.locator('[data-role="cancel"]').evaluate(el => el === document.activeElement), true);
       assert.equal(await dlg.getAttribute('aria-labelledby'), 'qc-dialog-title');
       assert.equal(await dlg.getAttribute('aria-describedby'), 'qc-dialog-body');
       // Click inside dialog padding (top-left + 4px) must NOT dismiss the dialog
@@ -119,7 +158,7 @@ const server = http.createServer((req, res) => {
       });
       await dlg.waitFor();
       await page.locator('dialog.qc-dialog [data-role="confirm"]').click();
-      await page.locator('dialog.qc-dialog[open] .qc-dialog__input').waitFor();
+      await page.locator('dialog.qc-dialog[open] input.qc-dialog__input').waitFor();
       assert.equal(await page.locator('label.qc-dialog__label[for="qc-dialog-input"]').count(), 1);
       await page.locator('dialog.qc-dialog [data-role="confirm"]').click();
       assert.deepEqual(await chainPromise, { ok: true, val: 'chain-ok' });
@@ -133,7 +172,7 @@ const server = http.createServer((req, res) => {
       await dlg.waitFor();
       await page.keyboard.press('Escape');
       assert.equal(await promptCancel, null);
-      assert.equal(await page.locator('dialog.qc-dialog .qc-dialog__input').inputValue(), '');
+      assert.equal(await page.locator('dialog.qc-dialog input.qc-dialog__input').inputValue(), '');
 
       const promptOk = page.evaluate(() => window.IridescentlyFeedback.promptDialog({
         title: '输入',
@@ -141,15 +180,78 @@ const server = http.createServer((req, res) => {
         defaultValue: '6',
       }));
       await dlg.waitFor();
-      await page.locator('dialog.qc-dialog .qc-dialog__input').fill('12');
+      await page.locator('dialog.qc-dialog input.qc-dialog__input').fill('12');
       await page.locator('dialog.qc-dialog [data-role="confirm"]').click();
       assert.equal(await promptOk, '12');
-      assert.equal(await page.locator('dialog.qc-dialog .qc-dialog__input').inputValue(), '');
+      assert.equal(await page.locator('dialog.qc-dialog input.qc-dialog__input').inputValue(), '');
+      // Enter generates a click with coordinates (0, 0); this is not a backdrop press.
+      const keyboard = page.evaluate(() => IridescentlyFeedback.promptDialog({ defaultValue: '键盘确认' }));
+      await dlg.waitFor();
+      await page.keyboard.press('Enter');
+      assert.equal(await keyboard, '键盘确认');
+      const overlap = page.evaluate(() => Promise.all([
+        IridescentlyFeedback.promptDialog('先输入'),
+        IridescentlyFeedback.confirmDialog('再确认'),
+      ]));
+      await dlg.waitFor();
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await overlap, [null, true]);
+      const backdrop = page.evaluate(() => IridescentlyFeedback.confirmDialog('点击遮罩'));
+      await dlg.waitFor();
+      await page.mouse.click(1, 1);
+      assert.equal(await backdrop, false);
+
+      // Clipboard denial keeps multiline snippets selectable without a native prompt.
+      const manual = page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+        return IridescentlyFeedback.copyText('一行\n二行');
+      });
+      await dlg.waitFor();
+      assert.equal(await dlg.locator('textarea').inputValue(), '一行\n二行');
+      assert.equal(await dlg.locator('textarea').evaluate(el => el.readOnly && el.selectionEnd === el.value.length), true);
+      await page.keyboard.press('Escape');
+      assert.equal(await manual, false);
+
+      // Work orders keep their task dialog open under two consecutive progress prompts.
+      const orders = fs.readFileSync(path.join(root, 'apps/art-orders/app.js'), 'utf8');
+      await page.addScriptTag({ content: orders.slice(0, orders.indexOf('function renderInbox()')) });
+      const progress = page.evaluate(async () => {
+        const task = document.createElement('dialog');
+        document.body.appendChild(task);
+        task.showModal();
+        const note = await promptDialog({ title: '进度说明' });
+        const percent = await promptDialog({ title: '进度' });
+        return { note, percent, taskOpen: task.open };
+      });
+      const field = page.locator('dialog.order-feedback-dialog[open] input');
+      await field.fill('初稿');
+      await field.press('Enter');
+      await field.fill('30');
+      await field.press('Enter');
+      assert.deepEqual(await progress, { note: '初稿', percent: '30', taskOpen: true });
+
+      // LAB: load the real page, draw a pixel and only clear it after confirmation.
+      await page.goto(base + '/art');
+      await page.locator('#drawing').evaluate(el => el.getContext('2d').fillRect(0, 0, 1, 1));
+      const alpha = () => page.locator('#drawing').evaluate(el => el.getContext('2d').getImageData(0, 0, 1, 1).data[3]);
+      await page.locator('#clearDrawing').click();
+      await dlg.waitFor();
+      await page.keyboard.press('Escape');
+      assert.equal(await alpha(), 255);
+      await page.locator('#clearDrawing').click();
+      await dlg.locator('[data-role="confirm"]').click();
+      assert.equal(await alpha(), 0);
+      await page.addScriptTag({ url: '/lab-bridge.js' });
+      const nickname = page.evaluate(() => new Promise(resolve => zszmLab.promptText('昵称', '原名', resolve)));
+      await dlg.locator('input').fill('新名字');
+      await page.keyboard.press('Enter');
+      assert.equal(await nickname, '新名字');
+
       assert.equal(errors.length, 0, `Unexpected page errors: ${errors.join('; ')}`);
       await context.close();
     }
 
-    console.log('PASS shared-ui feedback smoke (1440x900 & 390x844 + 4 migrated files static check)');
+    console.log('PASS shared-ui feedback smoke (1440x900 & 390x844 + LAB + app and package source scan)');
   } finally {
     await browser?.close();
     server.close();

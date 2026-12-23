@@ -341,7 +341,7 @@ def create_app(lab: Lab) -> FastAPI:
 
     @app.get("/static/{name}")
     async def static(name: str):
-        if name in ("feedback.css", "feedback.js"):
+        if name in ("feedback.css", "feedback.js", "entry.css", "tokens.css", "lingxi.css"):
             shared_file = config_mod.SOURCE_ROOT.parents[1] / "packages" / "shared-ui" / name
             if shared_file.is_file():
                 resp = FileResponse(shared_file, media_type=MIME.get(shared_file.suffix, "application/octet-stream"))
