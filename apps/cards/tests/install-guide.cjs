@@ -61,6 +61,7 @@ async function offer(page, outcome = 'dismissed') {
     await page.goto(base);
     await page.waitForTimeout(650);
     assert.equal(await page.locator('.gate-install-dialog[open]').count(), 0, 'guests do not get automatic reminders');
+    assert.equal(await page.locator('.gate-hall-links').count(), 0, 'no floating actions outside the hall');
     await page.locator('#login').evaluate(el => el.showModal());
     await ready(page);
     await page.waitForTimeout(650);
@@ -70,7 +71,7 @@ async function offer(page, outcome = 'dismissed') {
     await centered(page);
     await screenshot(page, 'gate-install-reminder-android');
     const originalURL = page.url();
-    await page.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+    await page.getByRole('button', { name: '查看添加步骤', exact: true }).click();
     await page.locator('.gate-install-dialog #install-android').waitFor();
     assert.equal(page.url(), originalURL, 'manual tutorial expands in the same window');
     assert.equal(await page.locator('.install-platforms + [data-install-slot] > [data-install-primary]').count(), 1, 'installation button follows the three platform options');
@@ -94,18 +95,28 @@ async function offer(page, outcome = 'dismissed') {
     await page.locator('.gate-install-dialog #install-android').waitFor();
     await page.getByRole('button', { name: '关闭添加到桌面窗口' }).click();
     await page.getByRole('button', { name: '设置：添加到桌面' }).click();
-    await page.locator('.install-platforms + [data-install-slot] > [data-install-primary]').waitFor();
+    await page.locator('.install-platforms + [data-install-slot] > [data-install-primary]').waitFor({state:'attached'});
     await offer(page);
-    await page.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+    await page.getByRole('button', { name: '安装众生之门', exact: true }).click();
     await page.locator('[data-install-status]').filter({ hasText: '已取消安装' }).waitFor();
     assert.equal(await page.evaluate(() => window.promptCalls), 1);
     assert.equal(await page.evaluate(() => window.promptWasActivated), true, 'native prompt stays in user activation');
     await offer(page, 'accepted');
-    await page.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+    await page.getByRole('button', { name: '安装众生之门', exact: true }).click();
     await page.locator('[data-install-status]').filter({ hasText: '已确认安装请求' }).waitFor();
     await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
     await page.locator('[data-install-status]').filter({ hasText: '已添加' }).waitFor();
     await page.getByRole('button', { name: '关闭添加到桌面窗口' }).click();
+    await page.evaluate(() => {
+      document.querySelector('main').className = 'view-home';
+      document.querySelector('main').innerHTML = '<header class="mode-hall__heading"><div><h1 id="mode-hall-title">门庭</h1></div></header>';
+    });
+    const links = page.getByRole('navigation', { name:'门庭快捷入口' });
+    await links.waitFor();
+    assert.equal(await links.getByRole('link', {name:'罗小黑世界地图'}).getAttribute('href'), '/app/shell/m/world-map');
+    assert(await links.getByRole('button', {name:'已安装'}).isDisabled());
+    await page.evaluate(() => window.__iridescentlyDispose());
+    assert.equal(await links.count(), 0, 'dispose removes quick actions');
     await context.close();
     for (const scenario of ['ios', 'embedded', 'standalone', 'desktop', 'blocked-storage']) {
       const ctx = await browser.newContext(scenario === 'desktop' ? {} : { ...devices[scenario === 'ios' ? 'iPhone 13' : 'Pixel 7'] });
@@ -124,23 +135,23 @@ async function offer(page, outcome = 'dismissed') {
       if (scenario === 'desktop') {
         await tab.locator('#install-desktop').waitFor();
         await centered(tab);
-        assert.equal(await tab.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).isVisible(), true);
+        assert.equal(await tab.locator('[data-install-primary]').isVisible(), false, 'do not offer a second guide button');
         await offer(tab);
-        await tab.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+        await tab.getByRole('button', { name: '安装众生之门', exact: true }).click();
         await tab.locator('[data-install-status]').filter({ hasText: '已取消安装' }).waitFor();
         assert.equal(await tab.evaluate(() => window.promptCalls), 1, 'desktop invokes native installation event');
         await screenshot(tab, 'gate-install-guide-desktop');
       }
       if (scenario === 'ios') {
         await screenshot(tab, 'gate-install-reminder-ios');
-        await tab.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+        await tab.getByRole('button', { name: '查看添加步骤', exact: true }).click();
         await tab.locator('.gate-install-dialog #install-ios').waitFor();
         await screenshot(tab, 'gate-install-guide-ios');
         assert.equal(tab.url(), base + '/');
         assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       }
       if (scenario === 'embedded') {
-        await tab.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+        await tab.getByRole('button', { name: '查看添加步骤', exact: true }).click();
         await tab.locator('#install-embedded').waitFor();
       }
       await ctx.close();
@@ -151,7 +162,7 @@ async function offer(page, outcome = 'dismissed') {
     await standaloneGuide.locator('#install-android').waitFor();
     assert.equal(await standaloneGuide.locator('.install-platforms + [data-install-slot] > #install-now').count(), 1);
     await offer(standaloneGuide);
-    await standaloneGuide.getByRole('button', { name: '点击下载桌面快捷打开方式', exact: true }).click();
+    await standaloneGuide.getByRole('button', { name: '安装众生之门', exact: true }).click();
     await standaloneGuide.locator('#install-status').filter({ hasText: '已取消' }).waitFor();
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
     assert.equal(manifest.start_url, '/#home'); assert.equal(manifest.display, 'standalone');

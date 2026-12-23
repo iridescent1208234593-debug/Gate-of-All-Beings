@@ -5,6 +5,8 @@
 
 ## 1. 会馆 `apps/huiguan/server_huiguan.py`（8089）
 
+`GET /api/project/github` 供会馆展示主仓库的公开统计，无需登录。响应沿用 GitHub 的 `stargazers_count` 和 `forks_count` 两个非负整数。服务端按进程缓存 15 分钟，请求失败后 5 分钟内沿用上次成功值。没有可用数据时返回 `{}`，页面保留仓库链接并隐藏数量。
+
 登录/账号：
 `/api/register`、`/api/login`、`/api/logout`、`/api/user`、`/api/sso-user`、`/api/auth`、`/api/rename`、`/api/user/theme`、`/api/sso/role-theme`、`/api/security/<setup|question|change|reset|settings>`
 

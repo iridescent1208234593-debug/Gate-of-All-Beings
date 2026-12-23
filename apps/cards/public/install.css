@@ -52,3 +52,61 @@
 .install-guide [data-android-help] h3{margin:20px 0 8px;font-size:18px}
 
 .game-modal.gate-install-settings-dialog{position:fixed;inset:0;margin:auto;transform:none;box-sizing:border-box;width:min(520px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto}
+
+/* Links belong to the hall title and scroll with it, including inside the phone viewport. */
+.mode-hall .gate-hall-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.mode-hall .gate-hall-links :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ds-ink, var(--ink, darkslategray));
+  font: 600 15px/1.4 var(--ds-ui, system-ui, sans-serif);
+  text-decoration: none;
+  cursor: pointer;
+}
+.mode-hall .gate-hall-links a {
+  color: var(--ds-on, ivory);
+  background: var(--ds-current, darkslategray);
+  border-color: transparent;
+}
+.mode-hall .gate-hall-links svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.mode-hall .gate-hall-links :is(a, button:enabled):hover { text-decoration: underline; text-underline-offset: 4px; }
+.mode-hall .gate-hall-links :focus-visible { outline: 2px solid var(--ds-ink, darkslategray); outline-offset: 3px; }
+.mode-hall .gate-hall-links button:disabled { opacity: .65; cursor: default; }
+.install-actions:has(> button[hidden]) { display: none; }
+@media (max-width: 760px) {
+  .mode-hall .gate-hall-links :is(a, button) { flex: 1 1 auto; gap: 5px; padding-inline: 8px; font-size: 13px; }
+  .mode-hall .gate-hall-links svg { width: 17px; height: 17px; }
+}
+@media (hover: none) {
+  .mode-hall .gate-hall-links + p:last-child { display: none; }
+}
+@media (pointer: coarse) and (max-width: 600px) {
+  /* Leave space for the existing orientation switch along the left edge. */
+  .mode-hall__heading > div:has(> .gate-hall-links) { margin-inline-start: 10px; }
+  .mode-hall .gate-hall-links :is(a, button) { padding-inline: 6px; }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .mode-hall__heading:has(.gate-hall-links) .mode-hall__eyebrow { display: none; }
+  .mode-hall .gate-hall-links { margin-top: 6px; }
+}

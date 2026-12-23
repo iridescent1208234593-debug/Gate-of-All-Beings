@@ -14,7 +14,7 @@
   // document or body is tied to this mount and released by the dispose hook at the end (#94).
   const lifetime = new AbortController();
   const signal = lifetime.signal;
-  let observer = null;
+  let observer = null, quickLinks = null, openTimer;
   let installed = standalone();
   const page = document.querySelector('[data-install-guide]');
   function remember() { try { localStorage.setItem(key, 'seen'); } catch (_) {} }
@@ -25,15 +25,22 @@
     if (output) output.textContent = message;
   }
   function refresh() {
-    const label = installed || standalone() ? '已安装' : busy ? '正在打开安装确认…' : '点击下载桌面快捷打开方式';
+    const added = installed || standalone();
+    const label = added ? '已安装' : busy ? '正在打开安装确认…' : canInstall() ? '安装众生之门' : '查看添加步骤';
     for (const button of [page?.querySelector('#install-now'), dialog?.querySelector('[data-install-primary]')]) {
       if (button) {
-        button.hidden = false;
-        button.disabled = busy || installed || standalone();
+        // With the steps already visible there is no second "show steps" action.
+        button.hidden = (button.id === 'install-now' || expanded) && !canInstall() && !busy && !added;
+        button.disabled = busy || added;
         button.textContent = label;
       }
     }
-    if (dialog) dialog.querySelector('[data-install-expand]').hidden = expanded;
+    if (dialog) dialog.querySelector('[data-install-expand]').hidden = expanded || !canInstall();
+    if (quickLinks) {
+      const installButton = quickLinks.querySelector('button');
+      installButton.disabled = busy || added;
+      installButton.querySelector('span').textContent = added ? '已安装' : mobile ? '添加到手机桌面' : '安装为应用';
+    }
   }
   async function requestInstall() {
     if (canInstall()) return install();
@@ -133,12 +140,12 @@
     dialog.setAttribute('aria-describedby', 'gate-install-description');
     dialog.innerHTML = '<header class="gate-install-head"><h2 id="gate-install-title">添加到桌面</h2><button type="button" data-install-close aria-label="关闭添加到桌面窗口">关闭</button></header>' +
       '<div class="gate-install-scroll"><div class="gate-install-welcome"><img src="/pwa/icon-192.png" width="72" height="72" alt="众生之门">' +
-      '<h3>把众生之门添加到桌面</h3><p id="gate-install-description">无需应用商店下载，添加后可从手机桌面打开。</p></div>' +
+      '<h3>把众生之门添加到桌面</h3><p id="gate-install-description">添加后，轻点桌面图标就能回到门庭。</p></div>' +
       '<p data-install-status role="status" aria-live="polite"></p>' +
-      '<div class="gate-install-actions"><button type="button" class="gate-install-primary" data-install-primary>点击下载桌面快捷打开方式</button>' +
+      '<div class="gate-install-actions"><button type="button" class="gate-install-primary" data-install-primary>查看添加步骤</button>' +
       '<button type="button" data-install-expand>展开图文教程</button><button type="button" data-install-later>稍后再说</button></div>' +
       '<div class="install-guide gate-install-tutorial" data-install-tutorial hidden></div>' +
-      '<p class="gate-install-hint">可在「设置 → 添加到桌面」再次查看教程。</p></div>';
+      '<p class="gate-install-hint">在门庭或「设置 → 添加到桌面」可再次查看教程。</p></div>';
     document.body.appendChild(dialog);
     dialog.querySelector('[data-install-close]').addEventListener('click', () => dialog.close());
     dialog.querySelector('[data-install-later]').addEventListener('click', () => dialog.close());
@@ -162,10 +169,42 @@
     document.body.classList.add('gate-install-open'); remember(); if (tutorial) void expand();
   }
   function ready() { return document.documentElement.dataset.gateInstallReady === 'true'; }
+  // The in-game hall mounts lazily and is replaced on each trip. Keep these actions
+  // inside its heading, never on the opening scene, onboarding or an active game.
+  function mountHallLinks() {
+    if (quickLinks?.isConnected) return;
+    const title = document.querySelector('.view-home .mode-hall__heading #mode-hall-title');
+    if (!title) return;
+    if (!quickLinks) {
+      quickLinks = document.createElement('nav');
+      quickLinks.className = 'gate-hall-links';
+      quickLinks.setAttribute('aria-label', '门庭快捷入口');
+      quickLinks.innerHTML =
+        '<a href="/app/shell/m/world-map" target="_top">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5 9 3l6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg>' +
+        '罗小黑世界地图</a>' +
+        '<button type="button" aria-haspopup="dialog">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>' +
+        '<span></span></button>';
+      // The phone iframe reloads game saves when it first gains focus. Focusing
+      // on mousedown would unmount the target before the corresponding click.
+      if (window.frameElement?.hasAttribute('data-gate-viewport')) {
+        quickLinks.addEventListener('mousedown', event => {
+          if (event.button === 0 && !document.hasFocus()) event.preventDefault();
+        }, { signal });
+      }
+      quickLinks.querySelector('button').addEventListener('click', () => {
+        open(true);
+        if (canInstall()) void install();
+      }, { signal });
+      refresh();
+    }
+    title.after(quickLinks);
+  }
   function tryAutomatic() {
     if (!ready()) { if (automatic && dialog?.open) dialog.close(); return; }
     if (!gateHost || page || !mobile || standalone() || seen() || dialog?.open || document.hidden) return;
-    if ([...document.querySelectorAll('dialog[open], [aria-modal="true"], .orientation-guard')]
+    if ([...document.querySelectorAll('dialog[open], [aria-modal="true"], .orientation-guard, .orient-guard')]
       .some(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden')) return;
     open(false, true);
   }
@@ -179,16 +218,23 @@
     if (gateHost && !embedded && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/zszm-sw.js', { scope: '/' }).catch(() => {});
   } else if (gateHost) {
     window.addEventListener('gate:install-ready', schedule, { signal });
-    window.addEventListener('gate:open-install', () => setTimeout(() => open(true), 0), { signal });
+    window.addEventListener('gate:open-install', () => {
+      clearTimeout(openTimer);
+      openTimer = setTimeout(() => open(true), 0);
+    }, { signal });
     document.addEventListener('visibilitychange', schedule, { signal });
-    observer = new MutationObserver(schedule);
+    observer = new MutationObserver(() => { mountHallLinks(); schedule(); });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'aria-modal'] });
+    mountHallLinks();
     schedule();
   }
   window.__iridescentlyDispose = () => {
     lifetime.abort();
     observer?.disconnect();
     clearTimeout(timer);
+    clearTimeout(openTimer);
+    quickLinks?.remove();
+    quickLinks = null;
     if (dialog) { if (dialog.open) dialog.close(); dialog.remove(); dialog = null; }
     document.body.classList.remove('gate-install-open');
   };
