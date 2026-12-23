@@ -1,5 +1,6 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from email.message import Message
 from datetime import datetime, timezone
 import hashlib
@@ -60,7 +61,7 @@ class BrokerTest(unittest.TestCase):
         self.consent = True
         self.lock = threading.Lock()
         self.broker = self.make_broker()
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             c.executescript("""
                 CREATE TABLE sessions_db(sid TEXT PRIMARY KEY, kind TEXT, uid TEXT,
                                          expires_at TEXT, audience TEXT);
@@ -82,13 +83,13 @@ class BrokerTest(unittest.TestCase):
                                 lambda conn, kind, uid: self.consent, lambda: self.now)
 
     def add_session(self, sid, ttl=6000, audience=AUDIENCE):
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             exp = datetime.fromtimestamp(self.now + ttl, timezone.utc).isoformat()
             c.execute("INSERT INTO sessions_db VALUES(?,?,?,?,?)",
                       (sid, "local", "42", exp, audience))
 
     def access(self, enabled=True):
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             set_access(c, "local", "42", enabled)
             self.assertEqual(get_access(c, "local", "42"), enabled)
             self.assertFalse(get_access(c, "usso", "42"))
@@ -157,7 +158,7 @@ class BrokerTest(unittest.TestCase):
         other = self.issue()
         self.assertEqual(grant["sub"], other["sub"])
         self.assertNotEqual(grant["grant"], other["grant"])
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             stored = " ".join(str(tuple(row)) for name in ("lab_auth_requests", "lab_auth_grants")
                               for row in c.execute(f"SELECT * FROM {name}"))
         for secret in (grant["grant"], result["code"], self.sid, tx["state"]):
@@ -174,10 +175,10 @@ class BrokerTest(unittest.TestCase):
         self.allowed = False
         self.assertEqual(inspect(), {"active": False})
         self.allowed = True
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             c.execute("UPDATE sessions_db SET expires_at='invalid'")
         self.assertEqual(inspect(), {"active": False})
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             c.execute("DELETE FROM sessions_db")
         self.add_session("replacement")   # Rowid reuse must not resurrect another session.
         self.assertEqual(inspect(), {"active": False})
@@ -186,7 +187,7 @@ class BrokerTest(unittest.TestCase):
         self.assertEqual(short["expires_in"], 9)
         self.now += 9
         self.assertEqual(self.broker.api("introspect", short)[1], {"active": False})
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             c.execute("DELETE FROM sessions_db WHERE sid=?", (self.sid,))
         self.add_session(self.sid, audience="other.test")
         self.assertEqual(self.confirm(self.start()), 403)
@@ -200,7 +201,7 @@ class BrokerTest(unittest.TestCase):
         self.assertEqual(self.broker.api("introspect", grant)[1], {"active": False})
         self.assertEqual(self.issue()["sub"], grant["sub"])
         grant = self.issue()
-        with self.db() as c:
+        with closing(self.db()) as c, c:
             invalidate_account(c, "local", "42")
         self.assertEqual(self.broker.api("introspect", grant)[1], {"active": False})
 
