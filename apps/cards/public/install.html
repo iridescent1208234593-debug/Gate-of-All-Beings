@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f5f0e8">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="众生之门">
-  <title>添加到桌面 · 众生之门</title>
+  <title>安装众生之门 · 添加到桌面</title>
   <link rel="icon" href="/pwa/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
@@ -18,8 +18,8 @@
 <body class="qc-body">
 <main class="install-guide" data-install-guide>
   <a href="/#home">返回众生之门</a>
-  <h1>添加到桌面</h1>
-  <p>将众生之门安装到电脑或添加到手机主屏幕，无需应用商店下载。</p>
+  <h1>把众生之门添加到桌面</h1>
+  <p>下次轻点桌面图标，就能直接回到门庭。请选择你的设备查看步骤。</p>
   <p id="install-status" role="status" aria-live="polite"></p>
   <div id="install-embedded" hidden>
     <h2>先在浏览器中打开</h2>
@@ -32,7 +32,7 @@
     <button type="button" data-platform="android" aria-pressed="false" aria-controls="install-android">安卓</button>
     <button type="button" data-platform="desktop" aria-pressed="false" aria-controls="install-desktop">电脑</button>
   </nav>
-  <div class="install-actions" data-install-slot><button type="button" id="install-now">点击下载桌面快捷打开方式</button></div>
+  <div class="install-actions" data-install-slot><button type="button" id="install-now" hidden>安装众生之门</button></div>
   <section id="install-ios">
     <h2>用 Safari 添加</h2>
     <p>先用 Safari 打开本页或众生之门首页，再按下面三步操作。下图展示了“分享”和“添加到主屏幕”的位置；系统版本不同，菜单样式可能有所区别。</p>
@@ -51,7 +51,7 @@
   </section>
   <section id="install-android" hidden>
     <h2>用安卓浏览器添加</h2>
-    <p>可先点击上方“点击下载桌面快捷打开方式”。浏览器支持一键安装时会弹出真实确认；未提供此能力时，请选择你正在使用的浏览器，查看手动方法。</p>
+    <p>看到「安装众生之门」时，点它并按浏览器提示确认。没有安装按钮时，请在下方选择你使用的浏览器。</p>
     <label class="install-browser-label" for="android-browser">你使用的浏览器</label>
     <select id="android-browser" class="install-browser-select" data-android-browser>
       <option value="system">其他 / 手机自带浏览器（通用）</option>
@@ -115,7 +115,7 @@
   <section id="install-desktop" hidden>
     <h2>安装到电脑</h2>
     <ol class="install-steps">
-      <li><h3>使用 Chrome 或 Edge 打开</h3><p>浏览器允许安装时，点击上方“点击下载桌面快捷打开方式”，会弹出浏览器提供的真实安装确认。</p></li>
+      <li><h3>使用 Chrome 或 Edge 打开</h3><p>看到「安装众生之门」时，点它打开浏览器的安装窗口。</p></li>
       <li><h3>没有弹出安装确认时</h3><p>检查地址栏右侧的安装图标，或在浏览器菜单中查找“安装应用”“将此站点安装为应用”等选项。不同版本的名称和位置可能不同。</p></li>
       <li><h3>确认安装</h3><p>按浏览器提示完成安装。Mac 用户也可以在支持的 Safari 版本中选择“文件 → 添加到程序坞”。</p></li>
     </ol>
