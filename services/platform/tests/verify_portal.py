@@ -9,6 +9,7 @@
 import http.client
 import json
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -188,7 +189,8 @@ REDIRECTS = [("{root}", "/", "https://huiguan.{root}/"), ("game.{root}", "/", "h
 # A security overlay may intentionally preserve an older production module set.
 # Require world-map when the candidate registers it, without deploying it merely
 # because the operator's source checkout has moved ahead of production.
-if any(link.get("key") == "world-map" for link in json.loads((CODE_ROOT / "apps/shell/portal.json").read_text(encoding="utf-8"))["links"]):
+has_map = any(link.get("key") == "world-map" for link in json.loads((CODE_ROOT / "apps/shell/portal.json").read_text(encoding="utf-8"))["links"])
+if has_map:
     CHECKS.append(("iridescently.xyz", "/app/modules/world-map/", 200))
 
 
@@ -262,6 +264,21 @@ def main():
             ok = st == expect
             fails += 0 if ok else 1
             print("%s  %s%s -> %s (want %s)" % ("PASS" if ok else "FAIL", host, path, st, expect))
+        if has_map:
+            # An HTML 200 is insufficient. Check the exact entry bundles that
+            # a visitor following the directory will request on the same host.
+            for site in ("huiguan", "oc", "zszm"):
+                total += 1
+                host = site + "." + TEMPLATE_ROOT
+                status, html = req(host, "/map/")
+                assets = re.findall(r'"(/app/modules/world-map/assets/[^"]+\.(?:js|css))"', html.decode())
+                ok = status == 200 and any(path.endswith(".js") for path in assets)
+                for path in assets:
+                    st, content = req(host, path)
+                    expected = isolated[2] / path.removeprefix("/app/modules/")
+                    ok = ok and st == 200 and expected.is_file() and content == expected.read_bytes()
+                fails += int(not ok)
+                print("%s  %s/map/ loads its own JS and CSS" % ("PASS" if ok else "FAIL", host))
         for host in REJECTED_HOSTS:
             try:
                 st, _ = req(host, "/")
