@@ -4,8 +4,6 @@
 
 <strong>GATE OF ALL BEINGS</strong>
 
-<img src="apps/huiguan/mountains.svg" width="440" alt="月下群山与西木会馆">
-
 **你笔下的角色住在哪里？**
 
 在西木会馆写下第一份角色档案，沿着地图寻找落脚之处，在众生之门与馆友相遇。

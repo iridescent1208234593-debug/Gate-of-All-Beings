@@ -9,7 +9,7 @@ const host = 'https://huiguan.iridescently.cn';
 const files = new Map([
   ['/shared/site-domains/index.js', 'packages/site-domains/index.js'],
   ['/shared/shared-ui/site-nav.js', 'packages/shared-ui/site-nav.js'],
-  ...['project.html','project.css','project.js','repo-link.js','repo-link.css','mountains.svg']
+  ...['project.html','project.css','project.js']
     .map(name => ['/' + name, 'apps/huiguan/' + name]),
 ]);
 
@@ -34,17 +34,19 @@ const files = new Map([
         return route.fulfill({status:204,body:''});
       });
       await page.goto(host + '/project.html');
-      const button = page.locator('.repo-link');
-      const expected = width === 320 ? '★ Star' : width === 390 ? '★ 0' : '★ 42';
+      const button = page.locator('#qc-nav .qc-right a.qc-repo');
+      const expected = width === 320 ? '★' : width === 390 ? '★ 0' : '★ 42';
       await button.locator('.repo-stars').getByText(expected,{exact:true}).waitFor();
       assert.equal(await button.getAttribute('href'),repo);
       assert.equal(await page.locator('#project-lab-link').getAttribute('href'),'https://pc-lab.iridescently.cn/');
+      const badge = await button.boundingBox();
+      assert(badge && badge.x > width / 3 && badge.y < 48 && badge.width < 110);
       const menu = page.locator('#qc-nav .qc-more > summary');
       await menu.focus();
       await page.keyboard.press('Enter');
       const links = page.locator('.qc-directory a');
       assert.deepEqual(await links.evaluateAll(nodes => nodes.map(n => n.href)), [
-        host + '/map/', 'https://zszm.iridescently.cn/install.html', host + '/project.html', repo
+        host + '/map/', 'https://zszm.iridescently.cn/install.html'
       ]);
       for (const link of await links.all()) {
         const rect = await link.boundingBox();

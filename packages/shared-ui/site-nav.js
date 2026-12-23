@@ -54,6 +54,8 @@
       { host: new URL(domains.url('zszm')).hostname, label: '灵境会馆 · 据点经营', path: '/', hash: '#management' }
     ] },
     { title: '其他', items: [
+      { host: new URL(domains.url('huiguan')).hostname, label: '项目介绍', path: '/project.html' },
+      { host: 'github.com', label: 'GitHub 主仓库', path: '/iridescent1208234593-debug/Gate-of-All-Beings', external: true },
       { host: new URL(domains.url('huiguan')).hostname, label: '会馆信息', path: '/info.html' },
       { host: new URL(domains.url('main')).hostname, label: '连接与鸣谢', path: '/connections.html' },
       { host: 'feedback.acgn-world.com', label: '意见反馈', path: '/', external: true },
@@ -151,11 +153,15 @@
     '#qc-nav .qc-directory a{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;border-radius:7px;padding:10px 4px;min-height:46px;line-height:1.35;background:var(--qc-hover);border:1px solid var(--qc-edge);font:600 13px/1.5 system-ui,sans-serif;letter-spacing:0}',
     '#qc-nav .qc-directory a:hover,#qc-nav .qc-directory a:focus-visible{border-color:var(--qc-mark)}',
     '#qc-nav .qc-directory svg{width:18px;height:18px;fill:none;stroke:var(--qc-mark);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}',
-    '#qc-nav .qc-directory .repo-stars:empty{display:none}',
+    '#qc-nav a.qc-repo{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:30px;padding:0 9px;font:600 12px/1 system-ui,sans-serif;letter-spacing:0;border:1px solid var(--qc-edge);border-radius:999px;background:var(--qc-hover)}',
+    '#qc-nav a.qc-repo:hover{border-color:var(--qc-mark)}#qc-nav .repo-stars{font-variant-numeric:tabular-nums;color:var(--qc-mark)}',
+    '#qc-nav[data-tone="light"] .repo-stars{color:var(--qc-fg)}',
+    '@media(max-width:390px){#qc-nav a.qc-repo{gap:3px;padding:0 5px;font-size:11px}#qc-nav:has(.qc-repo) .qc-right{gap:4px}#qc-nav:has(.qc-repo) .auth-bar>a:first-child:last-child{padding:0 6px}}',
+    '@media(max-width:350px){#qc-nav:has(.qc-repo){padding-inline:4px}#qc-nav:has(.qc-repo) .qc-brand img{width:21px;height:21px}#qc-nav:has(.qc-repo) .qc-more>summary{padding:0 4px}}',
     '#qc-nav .qc-more-panel .qc-panel-group{display:block;padding:12px 10px 5px;margin:4px 0 0;border-top:1px solid var(--qc-edge);color:var(--qc-mark);font-weight:600;letter-spacing:.15em}',
     '@media(min-width:881px) and (max-width:1120px){#qc-nav .qc-more-panel{left:auto;right:0}}',
     '@media(max-width:880px){#qc-nav .qc-more-panel{position:fixed;left:8px;top:calc(var(--qc-nav-h) + 4px);max-width:calc(100vw - 16px)}}',
-    '@media(max-width:380px){#qc-nav .qc-directory a{flex-direction:column;gap:3px;font-size:12px}#qc-nav .qc-directory a:last-child{flex-direction:row;flex-wrap:wrap}}',
+    '@media(max-width:380px){#qc-nav .qc-directory a{flex-direction:column;gap:3px;font-size:12px}}',
     'body:has(#qc-nav) #QcAccountBar{display:none}',
     '@media(prefers-reduced-motion:reduce){#qc-nav *{transition:none}}'
   ].join('\n');
@@ -214,9 +220,7 @@
     quick.setAttribute('aria-label', '常用入口');
     [
       ['罗小黑世界地图', '/map/', 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16'],
-      ['安装众生之门到手机', domains.url('zszm', '/install.html'), 'M7 3H5v18h14V3h-2M12 2v12m-4-4 4 4 4-4m-5 8h2'],
-      ['项目介绍', domains.url('huiguan', '/project.html'), 'M12 6C9 4 6 4 2 5v14q5-2 10 1 5-3 10-1V5q-6-1-10 1v14'],
-      ['GitHub', 'https://github.com/iridescent1208234593-debug/Gate-of-All-Beings', 'M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18']
+      ['安装众生之门到手机', domains.url('zszm', '/install.html'), 'M7 3H5v18h14V3h-2M12 2v12m-4-4 4 4 4-4m-5 8h2']
     ].forEach(function (entry) {
       var link = el('a');
       link.href = entry[1];
@@ -228,12 +232,6 @@
       icon.appendChild(path);
       link.appendChild(icon);
       link.appendChild(el('span', '', entry[0]));
-      if (entry[0] === 'GitHub') {
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.dataset.repo = '';
-        link.appendChild(el('span', 'repo-stars'));
-      }
       quick.appendChild(link);
     });
     panel.appendChild(quick);
@@ -271,6 +269,29 @@
 
     var right = el('div', 'qc-right');
     var slot = el('div', 'qc-nav-slot'); right.appendChild(slot);
+    if (domains.service(location.hostname) === 'huiguan') {
+      var repo = el('a', 'qc-repo', 'GitHub');
+      repo.href = 'https://github.com/iridescent1208234593-debug/Gate-of-All-Beings';
+      repo.target = '_blank';
+      repo.rel = 'noopener noreferrer';
+      repo.title = '在 GitHub 查看众生之门或点 Star';
+      var count = el('span', 'repo-stars', '★');
+      repo.appendChild(count);
+      right.appendChild(repo);
+      // Same-origin public counts. Never wait on GitHub to show the link.
+      fetch('/api/project/github', { credentials: 'omit' })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (stats) {
+          var stars = stats.stargazers_count;
+          if (!Number.isSafeInteger(stars) || stars < 0) return;
+          count.textContent = '★ ' + stars.toLocaleString('zh-CN');
+          repo.title = '众生之门 · ' + stars + ' Stars';
+          if (Number.isSafeInteger(stats.forks_count) && stats.forks_count >= 0) {
+            repo.title += ' · ' + stats.forks_count + ' Forks';
+          }
+          repo.setAttribute('aria-label', '在 GitHub 打开众生之门仓库，' + stars + ' 颗星，新窗口打开');
+        }).catch(function () { /* Keep the direct link offline. */ });
+    }
     var auth = document.getElementById('authBar');
     if (!auth) { auth = el('div', 'auth-bar'); auth.id = 'authBar'; }
     else auth.classList.add('auth-bar');
