@@ -62,27 +62,27 @@
   border-bottom: 1px solid var(--home-line);
 }
 
-#homeFlow #archiveRoom .door-main .door-number {
+#homeFlow #archiveRoom .archive-door-grid:not([data-selected]) .door-main .door-number {
   grid-area: 1 / 1;
   font: 600 12px/1.5 ui-monospace, monospace;
   color: var(--frame-highlight);
 }
 
-#homeFlow #archiveRoom .door-main .door-title {
+#homeFlow #archiveRoom .archive-door-grid:not([data-selected]) .door-main .door-title {
   grid-area: 1 / 2;
   color: var(--home-ink);
   font: 600 clamp(21px, 1.75vw, 28px)/1.3 var(--writing, "LXGW WenKai", "Noto Serif SC", serif);
   letter-spacing: .04em;
 }
 
-#homeFlow #archiveRoom .door-main .door-english {
+#homeFlow #archiveRoom .archive-door-grid:not([data-selected]) .door-main .door-english {
   grid-area: 2 / 2;
   color: var(--home-muted);
   font: 11px/1.4 ui-monospace, monospace;
   margin: 0;
 }
 
-#homeFlow #archiveRoom .door-main .door-arrow {
+#homeFlow #archiveRoom .archive-door-grid:not([data-selected]) .door-main .door-arrow {
   grid-area: 1 / 3;
   color: var(--frame-highlight);
 }
@@ -113,6 +113,21 @@
 
 #homeFlow #archiveRoom .character-name { overflow-wrap: anywhere; }
 
+/* A mouse click on “三列档案” restores focus to the old door. Treat it
+   as idle until pointer hover or keyboard navigation resumes. */
+#homeFlow #archiveRoom .archive-door-grid:not([data-selected]):focus-within:not(:hover, :has(:focus-visible)) {
+  --left: 1fr;
+  --middle: 1fr;
+  --right: 1fr;
+}
+
+#homeFlow #archiveRoom .archive-door-grid:not([data-selected]):focus-within:not(:hover, :has(:focus-visible)) .archive-door {
+  opacity: 1;
+}
+
+#homeFlow #archiveRoom #savedSection h2 { color: var(--home-ink); }
+#homeFlow #archiveRoom .slider-wrap input[type=range] { min-width: 0; }
+
 @media (max-width: 900px) {
   #homeFlow #archiveRoom .archive-door-grid:not([data-selected]) {
     display: grid;
@@ -126,5 +141,16 @@
 
   #homeFlow #archiveRoom .archive-door-grid[data-selected] .archive-door:has(.door-main[aria-expanded=true]) {
     padding: 12px;
+  }
+}
+
+@media (max-width: 700px) {
+  /* The compact home preview shows four portraits. */
+  #homeFlow #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #homeFlow #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid > :nth-child(n + 5) {
+    display: none;
   }
 }
