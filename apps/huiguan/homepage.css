@@ -28,7 +28,6 @@
 .home-intro .home-flow { z-index: 10001; }
 .home-boot { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: #020705; color: #e2ecc7; }
 .home-boot[hidden] { display: none; }
-.home-boot span { font-size: 25px; letter-spacing: .3em; }
 .home-boot small { font-size: 11px; letter-spacing: .18em; color: #a5b883; }
 .home-booting .home-flow { visibility: hidden; }
 .video-hero#gateHero {
@@ -70,7 +69,8 @@
 
 .archive-room { position: relative; padding: 28px 5vw 80px; }
 .archive-room[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
-.archive-room-heading { padding: 0 0 20px; }
+.archive-room-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 0 0 20px; }
+.archive-room-mark { grid-row: 1 / span 3; align-self: center; width: clamp(76px, 7.4vw, 104px); height: auto; }
 .archive-room-kicker { display: block; color: var(--home-gold); font: 10px ui-monospace, monospace; letter-spacing: .24em; }
 .archive-room-heading h2 { margin: 7px 0; font-size: clamp(25px,3vw,40px); font-weight: 500; letter-spacing: .13em; line-height: 1.2; }
 .archive-room-heading p { color: var(--home-muted); font-size: 12px; line-height: 1.8; max-width: 700px; }
@@ -188,9 +188,10 @@
   .gate-time { font-size: 8px; }
   .gate-skip { padding: 4px; font-size: 10px; }
   .archive-room { padding: 20px 18px 40px; }
-  .archive-room-heading { padding-bottom: 14px; }
+  .archive-room-heading { column-gap: 10px; padding-bottom: 14px; }
+  .archive-room-mark { grid-row: 1 / span 2; width: 54px; }
   .archive-room-heading h2 { font-size: 24px; margin: 5px 0; }
-  .archive-room-heading p { font-size: 12px; }
+  .archive-room-heading p { grid-column: 1 / -1; font-size: 12px; }
   .archive-room-kicker { font-size: 8px; letter-spacing: .16em; }
   .archive-room-tools { position: static; justify-content: flex-end; gap: 16px; margin: -4px 0 8px; }
   .archive-door-grid { display: flex; flex-direction: column; gap: 24px; }

@@ -80,6 +80,7 @@
     '#qc-nav a,#qc-nav summary,#qc-nav button{color:inherit;text-decoration:none;font:inherit}',
     '#qc-nav .qc-brand{display:inline-flex;align-items:center;gap:9px;flex:none;white-space:nowrap;font-weight:600}',
     '#qc-nav .qc-brand img{width:28px;height:28px;padding:3px;border-radius:6px;background:var(--qc-nav-paper);image-rendering:pixelated}',
+    '#qc-nav .qc-brand img.qc-ximu-mark{image-rendering:auto;object-fit:contain;padding:1px}',
     '#qc-nav .qc-links{display:flex;align-items:stretch;align-self:stretch;gap:2px;min-width:0}',
     '#qc-nav .qc-links>a,#qc-nav .qc-more>summary{position:relative;display:inline-flex;align-items:center;height:100%;padding:0 10px;white-space:nowrap;color:var(--qc-fg-soft);transition:color .15s}',
     '#qc-nav .qc-links>a:hover,#qc-nav .qc-more>summary:hover{color:var(--qc-fg)}',
@@ -203,6 +204,12 @@
     else if (options.tone === 'light') nav.dataset.tone = 'light';
     var brand = el('a', 'qc-brand'); brand.href = ORIGIN + '/'; brand.setAttribute('aria-label', 'Iridescently 首页');
     brand.innerHTML = '<img src="' + MARK + '" width="26" height="26" alt=""><span>Iridescently</span>';
+    if (domains.service(location.hostname) === 'huiguan') {
+      var ximu = el('img', 'qc-ximu-mark');
+      ximu.src = '/favicon.png?v=ximu-20261224';
+      ximu.alt = '西木会馆标志';
+      brand.appendChild(ximu);
+    }
     nav.appendChild(brand);
 
     var links = el('div', 'qc-links');

@@ -4,6 +4,7 @@
 .project-header{padding:0 0 1.35rem}
 .project-header h1,.project-card h2{margin:.12em 0 .2em;line-height:1.22;font-family:"LXGW WenKai","Noto Serif SC",serif}
 .project-header h1{font-size:clamp(1.85rem,6vw,3.6rem)}
+.project-ximu-mark{float:right;width:clamp(4rem,12vw,6.25rem);height:auto;margin-left:.75rem}
 .project-card h2{font-size:clamp(1.4rem,4vw,2.2rem)}
 .project-header p,.project-card p,.project-footer p{margin:.55em 0}
 .project-label{color:var(--project-accent);font-size:.86rem;letter-spacing:.08em;font-weight:650}

@@ -36,6 +36,7 @@ EXCEPT_FILES = {
 EXCEPT_SNIPPETS = (
     re.compile(r'<link rel="canonical" href="https://(?:www\.)?iridescently\.(?:xyz|cn)/[^"]*"'),
     re.compile(r'<meta property="og:image" content="https://(?:huiguan|oc)\.iridescently\.(?:xyz|cn)/favicon\.png">'),
+    re.compile(r'<meta property="og:image" content="https://huiguan\.iridescently\.cn/favicon\.png\?v=ximu-[0-9]{8}">'),
     # Character provenance in shared worldview data, in source and minified bundles.
     re.compile(r'"?sourceUrl"?:\s*"https://huiguan\.iridescently\.xyz/"'),
 )
