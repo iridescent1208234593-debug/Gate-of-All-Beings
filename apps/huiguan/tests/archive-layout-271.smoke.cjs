@@ -6,22 +6,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.resolve(__dirname, '../../..');
 const huiguanDir = path.join(root, 'apps/huiguan');
-const cssText = fs.readFileSync(path.join(huiguanDir, 'archive-layout.css'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(huiguanDir, 'index.html'), 'utf8');
-// UI 1.0 stays out of the real page; the harness injects it only for CSS coverage.
-const testHtml = indexHtml
-  .replace('<html lang="zh-CN">', '<html lang="zh-CN" class="archive-home">')
-  .replace(/<link [^>]*href="\/archive-frames\.css[^>]*>/, '<link rel="stylesheet" href="/archive-layout.css">$&');
-
-// Static checks against real files
-assert.equal(cssText.includes('!important'), false, 'archive-layout.css must have zero !important declarations');
-assert.equal(/\.archive-door-grid[^{]*\{[^}]*display\s*:\s*flex/.test(cssText), false,
-  '.archive-door-grid must not use flex layout');
-assert(cssText.includes('.home-character-grid > .archive-note {\n  grid-column: 1 / -1;'),
-  '.archive-note must span full grid row');
-assert(indexHtml.includes('/archive-frames.css'), 'the homepage must load its archive frames');
-assert.equal(indexHtml.includes('archive-layout.css'), false, 'index.html must not inject archive-layout.css');
-assert.equal(indexHtml.includes('class="archive-home"'), false, 'index.html must not inject archive-home');
+assert.doesNotMatch(indexHtml, /archive-(?:layout|frames)\.css|class="archive-home"/,
+  'the archive must use the original homepage layout');
 
 let officialMode = 'ok'; // 'ok' | 'empty' | 'error'
 const sampleChars = [
@@ -47,12 +34,13 @@ const server = http.createServer((req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body);
   };
 
-  if (p === '/' || p === '/index.html') return send(testHtml, types['.html']);
+  if (p === '/' || p === '/index.html') return send(indexHtml, types['.html']);
   if (p === '/api/official/characters') {
     if (officialMode === 'error') return send(JSON.stringify({ error: 'mock error' }), types['.json'], 500);
     if (officialMode === 'empty') return send(JSON.stringify({ characters: [], total: 0 }), types['.json']);
     return send(JSON.stringify({ characters: sampleChars, total: sampleChars.length }), types['.json']);
   }
+  if (p === '/api/fan/list') return send(JSON.stringify({ characters: sampleChars }), types['.json']);
   if (p === '/api/fanart' || p === '/api/fan/characters') return send(JSON.stringify({ items: [], characters: [] }), types['.json']);
   if (p === '/api/user' || p === '/api/sso-user') return send(JSON.stringify({ logged_in: false }), types['.json']);
   if (p.startsWith('/api/')) return send(JSON.stringify({ ok: true }), types['.json']);
@@ -60,8 +48,9 @@ const server = http.createServer((req, res) => {
   if (p === '/shared/site-domains/index.js') {
     return send("window.IridescentlyDomains={service:()=>'huiguan',url:(_,x='')=>location.origin+x};", types['.js']);
   }
-  if (p.startsWith('/shared/')) {
-    const f = path.join(root, 'packages', p.slice('/shared/'.length));
+  if (p.startsWith('/shared/') || p.startsWith('/design-system/ui/')) {
+    const f = p.startsWith('/shared/') ? path.join(root, 'packages', p.slice('/shared/'.length))
+      : path.join(root, 'packages/shared-ui', p.slice('/design-system/ui/'.length));
     if (fs.existsSync(f) && fs.statSync(f).isFile()) return send(fs.readFileSync(f), types[path.extname(f)] || 'text/plain');
     return send('', 'text/plain', 200);
   }
@@ -72,34 +61,148 @@ const server = http.createServer((req, res) => {
   return send('', 'text/plain', 404);
 });
 
-async function checkFrames(page) {
-  const { heading, cards } = await page.evaluate(() => ({
-    heading: parseFloat(getComputedStyle(document.querySelector('.archive-room-heading h2')).fontSize),
-    cards: [...document.querySelectorAll('.archive-door')].map(door => {
-      const style = getComputedStyle(door);
-      const main = getComputedStyle(door.querySelector('.door-main'));
-      return {
-        border: ['Top', 'Right', 'Bottom', 'Left'].every(side => parseFloat(style['border' + side + 'Width']) > 0),
-        fill: style.backgroundImage,
-        padding: parseFloat(style.paddingInlineStart),
-        rule: parseFloat(main.borderBottomWidth),
-      };
-    }),
-  }));
-  assert(heading >= 32, 'the title must retain its hierarchy without design-system fonts');
-  assert(cards.every(c => c.border && c.padding >= 12 && c.rule > 0 && c.fill !== 'none'),
-    'each archive needs a complete frame, inset, tint and heading rule');
-  assert.equal(new Set(cards.map(c => c.fill)).size, 3, 'each archive has its own tint');
+const door = (page, key) => page.locator('.archive-door[data-door="' + key + '"] .door-main');
+
+async function settleGrid(page) {
+  await page.waitForFunction(() => document.querySelector('.archive-door-grid').getAnimations().length === 0);
 }
 
-async function openArchive(page, base) {
-  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-  await page.evaluate(() => {
-    document.getElementById('homeBoot')?.remove();
-    const room = document.getElementById('archiveRoom');
-    room.setAttribute('aria-hidden', 'false');
-    room.scrollIntoView({ behavior: 'instant' });
+async function checkIdle(page, mobile) {
+  const grid = page.locator('.archive-door-grid');
+  await grid.locator('.archive-door:not([inert]) .door-main[aria-expanded="false"]').first().waitFor();
+  await settleGrid(page);
+  assert.equal(await grid.getAttribute('data-selected'), null);
+  assert.equal(await grid.locator('.door-sub').count(), 0, 'the extra floating tab must stay removed');
+  const columns = await grid.locator('.archive-door').evaluateAll(nodes => nodes.map(node => {
+    const { top, bottom, width } = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return {
+      top, bottom, width,
+      tint: style.backgroundImage,
+      topRule: parseFloat(style.borderTopWidth),
+      edges: [style.borderLeftWidth, style.borderRightWidth, style.borderBottomWidth, style.borderRadius],
+    };
+  }));
+  assert.equal(columns.length, 3);
+  for (const col of columns) {
+    assert(col.topRule > 0 && col.edges.every(value => parseFloat(value) === 0), 'only a top rule, no rounded frame');
+    assert(col.tint.includes('linear-gradient'), 'each page keeps its gradient');
+    assert(col.width > 0 && Math.abs(col.width - columns[0].width) < 2, 'three equally wide pages');
+  }
+  assert.equal(new Set(columns.map(c => c.tint)).size, 3);
+  if (mobile) {
+    assert(columns[1].top >= columns[0].bottom && columns[2].top >= columns[1].bottom, 'stack on mobile');
+  } else {
+    assert(columns.every(c => Math.abs(c.top - columns[0].top) < 2), 'one row on desktop');
+  }
+  for (const id of ['#homeOfficialGrid', '#homeFanGrid']) {
+    const thumbnails = page.locator(id + ' .home-character');
+    await thumbnails.nth(2).waitFor();
+    const [first, second, third] = await thumbnails.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+    assert(Math.abs(second - first) < 2 && third > second, id + ' must show two thumbnails per row');
+  }
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal scroll');
+}
+
+async function checkSelected(page, key, mobile) {
+  await page.locator('.archive-door-grid[data-selected="' + key + '"]').waitFor();
+  await settleGrid(page);
+  assert.equal(await door(page, key).getAttribute('aria-expanded'), 'true');
+  const active = await page.locator('.archive-door[data-door="' + key + '"]').boundingBox();
+  const edges = await page.locator('.archive-door:not([data-door="' + key + '"])').evaluateAll(nodes => nodes.map(node => {
+    const main = node.querySelector('.door-main');
+    const { width, height, bottom, x, y } = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return {
+      width, height, bottom, x, y,
+      writing: getComputedStyle(main).writingMode,
+      visible: main.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !main.disabled && !main.closest('[inert]'),
+      bodyHidden: node.querySelector('.archive-body').inert,
+      position: style.position,
+    };
+  }));
+  assert.equal(edges.length, 2);
+  for (const edge of edges) {
+    assert(edge.visible && edge.bodyHidden, 'only the other pages’ contents collapse, their buttons stay available');
+    if (mobile) {
+      assert.equal(edge.writing, 'horizontal-tb');
+      assert(edge.height >= 44 && edge.height < 110 && edge.bottom <= active.y + 1, 'compact controls above the open page');
+    } else {
+      assert.equal(edge.writing, 'vertical-rl');
+      assert.equal(edge.position, 'sticky');
+      assert(edge.width >= 43 && edge.width < active.width / 4, 'narrow desktop spines');
+      assert(edge.x + edge.width <= active.x + 1 || edge.x >= active.x + active.width - 1, 'spines stay to the side');
+    }
+  }
+  if (mobile) assert(Math.abs(edges[0].y - edges[1].y) < 2 && edges[0].x !== edges[1].x, 'same row above');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal scroll');
+  if (key === 'official') assert(await page.locator('.archive-links a[href="/works.html"]').isVisible(), 'fan art link in the official archive');
+}
+
+async function exerciseArchive(browser, base, mobile) {
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  const ctx = await browser.newContext({ viewport, hasTouch: mobile, locale: 'zh-CN' });
+  await ctx.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+  // A returning visitor has seen the intro and the tour that scrolls back to the hero.
+  await ctx.addInitScript(() => {
+    sessionStorage.setItem('huiguan.model-intro.v2', '1');
+    const skipped = { status: 'skipped', seen: [] };
+    localStorage.setItem('iridescently.onboarding.v1', JSON.stringify({ v: 1, chapters: { world: skipped, identity: skipped } }));
   });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(12000);
+  const room = page.locator('#archiveRoom');
+  const roomTop = () => room.evaluate(n => n.getBoundingClientRect().top + scrollY);
+  await page.goto(base, { waitUntil: 'domcontentloaded' });
+  const before = await roomTop();
+  await page.locator('#archiveRoom[aria-hidden="false"]:not([inert])').waitFor();
+  await room.evaluate(n => window.scrollTo({ top: n.getBoundingClientRect().top + scrollY - 76, behavior: 'instant' }));
+  assert(Math.abs(await roomTop() - before) < 2, 'revealing the archive must not collapse the hero or jump scroll');
+  await checkIdle(page, mobile);
+
+  if (!mobile) {
+    await door(page, 'character').hover();
+    await page.locator('.archive-door-grid[data-focus="character"]').waitFor();
+    await settleGrid(page);
+    const [left, middle] = await page.locator('.archive-door').evaluateAll(nodes =>
+      nodes.map(n => ({ width: n.getBoundingClientRect().width, opacity: Number(getComputedStyle(n).opacity) })));
+    assert(middle.width > left.width * 1.5 && left.opacity < 0.6, 'hover expands the page and dims its neighbours ' + JSON.stringify({ left, middle }));
+    await door(page, 'character').click();
+    await page.waitForFunction(start => {
+      const width = document.querySelector('[data-door="official"]').getBoundingClientRect().width;
+      return width > 55 && width < start * 0.95;
+    }, left.width, { timeout: 2500 });
+  } else {
+    await door(page, 'character').tap();
+  }
+  await checkSelected(page, 'character', mobile);
+  assert(Math.abs(await roomTop() - before) < 2, 'opening a page must leave the archive anchor in place');
+
+  // Switch directly via the two remaining spines, without resetting first.
+  for (const key of ['fan', 'official', 'character']) {
+    const button = door(page, key);
+    if (mobile) await button.tap();
+    else await button.click();
+    await checkSelected(page, key, mobile);
+  }
+  const reset = page.locator('#archiveReset');
+  if (mobile) await reset.tap();
+  else await reset.click();
+  if (!mobile) await page.mouse.move(0, 0);
+  await checkIdle(page, mobile);
+  assert(await reset.isHidden(), 'the return control must hide after reset');
+
+  if (!mobile) {
+    for (const mode of ['empty', 'error']) {
+      officialMode = mode;
+      await page.locator('#homeOfficialSearch').fill(mode);
+      const note = page.locator('#homeOfficialGrid > .archive-note').filter({ hasText: mode === 'empty' ? '没有匹配' : '暂时无法加载' });
+      await note.waitFor();
+      assert(await note.evaluate(n => n.offsetWidth >= n.parentElement.clientWidth * 0.9), mode + ' spans both columns');
+    }
+    officialMode = 'ok';
+  }
+  await ctx.close();
 }
 
 (async () => {
@@ -110,160 +213,9 @@ async function openArchive(page, base) {
     const launchOpts = { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] };
     if (process.env.CHROMIUM_EXECUTABLE) launchOpts.executablePath = process.env.CHROMIUM_EXECUTABLE;
     browser = await chromium.launch(launchOpts);
-
-    // Desktop 1440x900: idle, scroll stability, hover, selected + intermediate frame, return
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
-    await ctx.route('**/*', (route) => {
-      const url = new URL(route.request().url());
-      return url.origin === base ? route.continue() : route.abort();
-    });
-    const page = await ctx.newPage();
-    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-
-    // 0. Scroll stability: toggling aria-hidden on #archiveRoom must not collapse hero / jump scroll
-    const topBefore = await page.evaluate(() => {
-      document.getElementById('homeBoot')?.remove();
-      return document.getElementById('archiveRoom').getBoundingClientRect().top + window.scrollY;
-    });
-    await page.evaluate(() => document.getElementById('archiveRoom').setAttribute('aria-hidden', 'false'));
-    const topAfter = await page.evaluate(() => document.getElementById('archiveRoom').getBoundingClientRect().top + window.scrollY);
-    assert(Math.abs(topAfter - topBefore) < 2, `archiveRoom top jumped from ${topBefore} to ${topAfter}`);
-
-    await page.evaluate(() => document.getElementById('archiveRoom').scrollIntoView({ behavior: 'instant' }));
-
-    // 1. Idle state (A3 hidden .door-sub, 3 equal columns)
-    const idleCheck = await page.evaluate(() => {
-      const grid = document.querySelector('.archive-door-grid');
-      const cols = [...grid.querySelectorAll('.archive-door')].map((el) => el.getBoundingClientRect().width);
-      return {
-        display: getComputedStyle(grid).display,
-        cols,
-        subDisplay: getComputedStyle(document.querySelector('.archive-door .door-sub')).display,
-      };
-    });
-    assert.equal(idleCheck.display, 'grid');
-    assert.equal(idleCheck.cols.length, 3);
-    assert(Math.abs(idleCheck.cols[0] - idleCheck.cols[1]) < 2, 'idle columns must be equal width');
-    assert.equal(idleCheck.subDisplay, 'none', 'A3: floating .door-sub must be hidden');
-
-    // Check the homepage with and without the older archive layout overrides.
-    for (const legacy of [false, true]) {
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(({ legacy, theme }) => {
-          document.documentElement.classList.toggle('archive-home', legacy);
-          document.documentElement.dataset.theme = theme;
-        }, { legacy, theme });
-        await checkFrames(page);
-      }
-    }
-
-    // 2. Hover state (data-focus="official" widens col 01 and dims col 02)
-    await page.evaluate(() => document.querySelector('.archive-door-grid').setAttribute('data-focus', 'official'));
-    await page.waitForTimeout(550);
-    const hoverCheck = await page.evaluate(() => {
-      const doors = [...document.querySelectorAll('.archive-door')];
-      return {
-        w0: doors[0].getBoundingClientRect().width,
-        w1: doors[1].getBoundingClientRect().width,
-        op1: parseFloat(getComputedStyle(doors[1]).opacity),
-      };
-    });
-    assert(hoverCheck.w0 > hoverCheck.w1 * 1.2, `hover focus must widen col 01 (${hoverCheck.w0} vs ${hoverCheck.w1})`);
-    assert(hoverCheck.op1 < 0.6, `hover focus must dim col 02 (${hoverCheck.op1})`);
-    await page.evaluate(() => document.querySelector('.archive-door-grid').removeAttribute('data-focus'));
-    await page.waitForTimeout(500);
-
-    // 3. Selected state + intermediate animation frame (A1 interpolates, A2 collapsed columns hidden)
-    const idleW0 = idleCheck.cols[0];
-    await page.evaluate(() => document.querySelector('.archive-door-grid').setAttribute('data-selected', 'character'));
-    await page.waitForTimeout(120);
-    const midW0 = await page.evaluate(() => document.querySelector('.archive-door[data-door="official"]').getBoundingClientRect().width);
-    assert(midW0 > 2 && midW0 < idleW0 * 0.95, `A1: expected animated intermediate width at 120ms, got ${midW0} (idle=${idleW0})`);
-
-    await page.waitForTimeout(500);
-    const selCheck = await page.evaluate(() => {
-      const grid = document.querySelector('.archive-door-grid');
-      const off = document.querySelector('.archive-door[data-door="official"]');
-      const fan = document.querySelector('.archive-door[data-door="fan"]');
-      return {
-        display: getComputedStyle(grid).display,
-        offVis: getComputedStyle(off).visibility,
-        offOp: getComputedStyle(off).opacity,
-        offW: off.getBoundingClientRect().width,
-        fanVis: getComputedStyle(fan).visibility,
-        fanOp: getComputedStyle(fan).opacity,
-        fanW: fan.getBoundingClientRect().width,
-      };
-    });
-    assert.equal(selCheck.display, 'grid');
-    assert.equal(selCheck.offVis, 'hidden', 'A2: collapsed official column must be hidden');
-    assert.equal(selCheck.offOp, '0');
-    assert(selCheck.offW < 2, `A2: collapsed official width must be ~0, got ${selCheck.offW}`);
-    assert.equal(selCheck.fanVis, 'hidden', 'A2: collapsed fan column must be hidden');
-    assert.equal(selCheck.fanOp, '0');
-    assert(selCheck.fanW < 2, `A2: collapsed fan width must be ~0, got ${selCheck.fanW}`);
-
-    // 4. Return state
-    await page.evaluate(() => document.querySelector('.archive-door-grid').removeAttribute('data-selected'));
-    await page.waitForTimeout(500);
-    const retVis = await page.evaluate(() => getComputedStyle(document.querySelector('.archive-door[data-door="official"]')).visibility);
-    assert.equal(retVis, 'visible');
-    await checkFrames(page);
-
-    // 5. Empty data & 6. API error via real fetch() (A4: .archive-note spans full grid width)
-    for (const mode of ['empty', 'error']) {
-      officialMode = mode;
-      await openArchive(page, base);
-      await page.waitForFunction(() => {
-        const note = document.querySelector('#homeOfficialGrid > .archive-note');
-        return note && !note.textContent.includes('正在翻开');
-      });
-      const noteSpan = await page.evaluate(() => {
-        const grid = document.getElementById('homeOfficialGrid');
-        const note = grid.querySelector('.archive-note');
-        return { gridW: grid.getBoundingClientRect().width, noteW: note.getBoundingClientRect().width };
-      });
-      assert(noteSpan.noteW >= noteSpan.gridW * 0.9, `A4 (${mode}): .archive-note must span full grid width (${noteSpan.noteW} vs ${noteSpan.gridW})`);
-    }
-    await ctx.close();
-
-    // 7. Narrow viewport (390x844): idle AND selected state collapse
-    officialMode = 'ok';
-    const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' });
-    await mobileCtx.route('**/*', (route) => {
-      const url = new URL(route.request().url());
-      return url.origin === base ? route.continue() : route.abort();
-    });
-    const mPage = await mobileCtx.newPage();
-    await openArchive(mPage, base);
-    await checkFrames(mPage);
-    const mobileIdle = await mPage.evaluate(() => ({
-      cols: getComputedStyle(document.querySelector('.archive-door-grid')).gridTemplateColumns.split(' ').length,
-      overflow: document.documentElement.scrollWidth,
-    }));
-    assert.equal(mobileIdle.cols, 1, '390px idle must stack into 1 column');
-    assert(mobileIdle.overflow <= 392, `390px idle must not overflow horizontally, got ${mobileIdle.overflow}`);
-
-    await mPage.evaluate(() => document.querySelector('.archive-door-grid').setAttribute('data-selected', 'character'));
-    await mPage.waitForTimeout(250);
-    const mobileSelected = await mPage.evaluate(() => {
-      const off = document.querySelector('.archive-door[data-door="official"]');
-      const chr = document.querySelector('.archive-door[data-door="character"]');
-      const main = chr.querySelector('.door-main');
-      return {
-        offDisplay: getComputedStyle(off).display,
-        mainDisplay: getComputedStyle(main).display,
-        chrVisible: getComputedStyle(chr).visibility === 'visible',
-        overflow: document.documentElement.scrollWidth,
-      };
-    });
-    assert.equal(mobileSelected.offDisplay, 'none', '390px selected must hide unselected doors');
-    assert.equal(mobileSelected.mainDisplay, 'none', '390px selected must hide .door-main');
-    assert.equal(mobileSelected.chrVisible, true);
-    assert(mobileSelected.overflow <= 392, `390px selected must not overflow horizontally, got ${mobileSelected.overflow}`);
-    await mobileCtx.close();
-
-    console.log('PASS archive-layout #271 (harness-injected CSS, production index clean, 0 !important, hover, animated transition, 390px selected, real fetch empty/error)');
+    await exerciseArchive(browser, base, false);
+    await exerciseArchive(browser, base, true);
+    console.log('PASS archive-layout #271 (real homepage, three pages, desktop side spines, mobile top controls, return, search empty/error)');
   } finally {
     await browser?.close();
     server.close();

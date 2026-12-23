@@ -17,7 +17,7 @@ const files = new Map([
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE || undefined});
   try {
     const html = fs.readFileSync(path.join(root, 'apps/huiguan/index.html'),'utf8');
-    assert.match(html.split('id="archiveRoom"')[1].split('class="archive-door-grid"')[0], /href="\/map\/"/);
+    assert.doesNotMatch(html.split('id="archiveRoom"')[1].split('class="archive-door-grid"')[0], /href="\/map\/"/);
     for (const width of [320,390,768,900,1440]) {
       const page = await browser.newPage({viewport:{width,height:780}});
       page.setDefaultTimeout(4000);
