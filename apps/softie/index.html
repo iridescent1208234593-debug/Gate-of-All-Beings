@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f5f5f3" />
     <meta name="description" data-i18n-content="description" content="一团软乎乎的 WebGPU 史莱姆。捏一捏，拖一拖，把今天放轻松。" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="../../packages/shared-ui/entry.css">
     <title data-i18n="title">softie · 软乎乎。</title>
     <link rel="stylesheet" href="/src/style.css" />
     <style>
@@ -159,7 +160,7 @@
         <canvas id="slime-canvas" tabindex="0" aria-label="互动史莱姆：按住揉捏，拖动拎起，松手回弹。也可以按空格键戳一下。" data-i18n-label="canvas" aria-describedby="stage-help"></canvas>
         <div id="unsupported" class="stage-message stage-error" role="alert" hidden>
           <h2 data-i18n="waiting">无法启动灵体互动</h2>
-          <p id="error-message"></p>
+          <p id="error-message" class="entry-state"></p>
         </div>
       </div>
 

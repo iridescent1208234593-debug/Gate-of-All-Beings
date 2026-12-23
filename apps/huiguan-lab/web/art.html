@@ -2,14 +2,15 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAB 美术测试素材</title><link rel="stylesheet" href="/static/lab.css">
-<link rel="stylesheet" href="/static/feedback.css?v=20261207">
-<script src="/static/feedback.js?v=20261207" defer></script></head>
+<link rel="stylesheet" href="/static/entry.css">
+<link rel="stylesheet" href="/static/feedback.css?v=20261223">
+<script src="/static/feedback.js?v=20261223" defer></script></head>
 <body class="console">
 <h1>美术测试素材上传</h1>
 <p>上传 PNG、JPG 或 WebP（最多 8 MB，边长 ≤4096），也可以直接在下面画。上传后即可用于 LAB，管理员可调整或移除。原始协作文件请继续保存在素材库，这里保留测试用副本。</p>
 <p>
   <select id="cat"><option value="creature">生物</option><option value="plant">植物</option><option value="tree">树木</option><option value="bridge">桥梁</option><option value="ground">地表</option><option value="building">建筑</option><option value="character">角色贴图</option><option value="prop">道具</option><option value="other">其他</option></select>
-  <input id="file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"> <button id="up">上传</button> <span id="msg" role="status"></span>
+  <input id="file" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"> <button class="entry-action" id="up">上传</button> <span id="msg" role="status"></span>
 </p>
 <p><label><input id="placeNow" type="checkbox" checked>上传后立即放入世界</label>
 <select id="space"><option value="hall">西木会馆（含玩家初始场）</option></select>

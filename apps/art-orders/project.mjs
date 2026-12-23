@@ -129,7 +129,11 @@ if (typeof document !== "undefined") {
     const request = ++latest, kind = get("kind").value;
     get("more").href = repo + lists[kind];
     get("items").replaceChildren();
-    get("status").textContent = "正在读取主仓库…";
+    const status = get("status");
+    status.className = "entry-state";
+    status.setAttribute("aria-busy", "true");
+    status.setAttribute("role", "status");
+    status.textContent = "正在读取主仓库…";
     try {
       const response = await fetch("https://api.github.com/repos/" + slug + "/" + paths[kind] + "&per_page=50",
         { credentials:"omit", referrerPolicy:"no-referrer", signal:AbortSignal.timeout(15000) });
@@ -137,9 +141,14 @@ if (typeof document !== "undefined") {
       const rows = (await response.json()).map(item => entry(kind,item)).filter(Boolean).slice(0,15);
       if (latest !== request) return;
       for (const row of rows) appendEntry(get("items"),row);
-      get("status").textContent = rows.length ? "最近 " + rows.length + " 条 · 来自 GitHub 公开记录" : "本次读取范围内没有记录。";
+      if (rows.length) status.className = "project-status";
+      status.textContent = rows.length ? "最近 " + rows.length + " 条 · 来自 GitHub 公开记录" : "本次读取范围内没有记录。";
     } catch {
-      if (latest === request) get("status").textContent = "暂时无法读取 GitHub。可查看下方仓库完整列表，稍后刷新。";
+      if (latest !== request) return;
+      status.setAttribute("role", "alert");
+      status.textContent = "暂时无法读取 GitHub。可查看下方仓库完整列表，稍后刷新。";
+    } finally {
+      if (latest === request) status.removeAttribute("aria-busy");
     }
   }
   get("kind").onchange = refresh;

@@ -55,7 +55,7 @@
 .juling-ui .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .juling-ui .actions > div { flex-basis: 100%; }
 .juling-ui button { border: 1px solid var(--line); background: #f2efdf; color: var(--ink); border-radius: 8px; min-height: 44px; padding: 8px 12px; font: inherit; text-align: start; cursor: pointer; }
-.juling-ui button.primary { background: var(--moss); border-color: #3d5738; color: #fffdf0; }
+.juling-ui button.primary { background: var(--page-action,var(--moss)); border-color: var(--page-action,var(--moss)); color: var(--page-on-action,white); border-radius: var(--page-radius,8px); }
 .juling-ui button.gold { background: #efe4c6; color: #694d24; }
 .juling-ui button:hover { border-color: var(--gold); }
 .juling-ui :focus-visible { outline: 2px solid #977438; outline-offset: 3px; }
@@ -75,7 +75,7 @@
 .juling-ui .hero-elements .element-icon { width: 28px; height: 28px; }
 .juling-ui .difficulty { margin: 14px auto; max-width: 300px; border-top: 1px solid var(--line); padding-top: 10px; }
 .juling-ui input[type=range] { width: 100%; accent-color: var(--moss); }
-.juling-ui .error { color: #873b2e; margin: 0 0 9px; }
+.juling-ui .error { color: var(--page-danger,maroon); margin: 0 0 9px; }
 .juling-ui .school-list { display: grid; gap: 8px; text-align: start; margin: 12px 0; }
 .juling-ui .school-list > div { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 7px; align-items: start; border-bottom: 1px solid var(--line); padding: 5px 0; }
 .juling-ui .school-list img { width: 32px; height: 32px; object-fit: contain; }

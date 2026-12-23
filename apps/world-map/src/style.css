@@ -350,9 +350,10 @@ button { font: inherit; }
 .node-rail button { flex: 0 0 auto; display: grid; min-width: 66px; min-height: 36px; padding: 6px 10px; border: 0; border-right: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; text-align: left; }
 .node-rail span { color: var(--text); font-size: 8px; letter-spacing: 0.12em; }
 .node-rail small { font-family: var(--font-chinese); font-size: 10px; font-weight: 400; line-height: 1.5; }
-.node-rail button.active, .node-rail button:focus-visible { background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--text); }
+.node-rail button:is(.active,:focus-visible) span { color: inherit; }
+.node-rail button.active, .node-rail button:focus-visible { background: var(--page-action); color: var(--page-on-action); border-radius: var(--page-radius); }
 @media (hover: hover) and (pointer: fine) {
-  .node-rail button:hover { background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--text); }
+  .node-rail button:where(:not(.active,:focus-visible)):hover { background: color-mix(in srgb, var(--accent) 17%, transparent); color: var(--text); }
 }
 
 .author-tools { position: absolute; z-index: 14; bottom: 54px; left: 4vw; display: none; min-height: 36px; align-items: center; padding: 0 12px; color: var(--muted); font-size: 9px; letter-spacing: .08em; }

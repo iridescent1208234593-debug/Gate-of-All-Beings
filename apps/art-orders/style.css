@@ -222,12 +222,12 @@ h1 {
   margin-top: 25px;
 }
 .primary {
-  background: var(--green);
-  color: #fffcec;
-  border-radius: 7px;
+  background: var(--page-action,var(--green));
+  color: var(--page-on-action,white);
+  border-radius: var(--page-radius,7px);
+  min-height: var(--page-tap,44px);
   padding: 12px 18px;
-  box-shadow: 0 3px 0 #2c4b38;
-  font-size: 12px;
+  font-size: var(--page-size,14px);
 }
 .outline {
   border: 1px solid #bdc7ab;

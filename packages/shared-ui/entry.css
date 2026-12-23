@@ -1,0 +1,62 @@
+/* Shared controls and states only. Never import the retired 1.0 page overrides. */
+@import './tokens.css';
+
+:where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--page-action);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--page-on-action);
+}
+
+.entry-state:not([hidden]) {
+  box-sizing: border-box;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  place-content: center;
+  justify-items: center;
+  gap: var(--page-gap);
+  margin: 0;
+  padding: var(--ling-sp-5) var(--ling-sp-4);
+  border-radius: var(--page-radius);
+  color: var(--page-copy);
+  background: var(--page-paper);
+  font: var(--page-size) / 1.6 var(--ling-font-ui);
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.entry-state[role="alert"] { color: var(--page-danger); }
+.entry-state[aria-busy="true"]::before {
+  content: "";
+  inline-size: min(100%, 9rem);
+  block-size: 3px;
+  border-radius: var(--ling-r-pill);
+  background: linear-gradient(var(--page-action), var(--page-action)) left / 40% 100% no-repeat var(--page-wash);
+  animation: entry-progress 1.2s ease-in-out infinite alternate;
+}
+@keyframes entry-progress { to { background-position: right; } }
+@media (prefers-reduced-motion: reduce) {
+  .entry-state[aria-busy="true"]::before { animation: none; }
+}
+
+button.entry-action, a.entry-action {
+  box-sizing: border-box;
+  min-height: var(--page-tap);
+  max-width: 100%;
+  padding: var(--page-gap) var(--ling-sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--page-radius);
+  color: var(--page-on-action);
+  background: var(--page-action);
+  font: 500 var(--page-size) / 1.5 var(--ling-font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+a.entry-action:not([hidden]) { display: inline-flex; align-items: center; }
+.entry-action:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .2em; }
+.entry-action:disabled { opacity: .65; cursor: default; }
+.entry-action:focus-visible {
+  outline: 2px solid var(--page-action);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--page-on-action);
+}

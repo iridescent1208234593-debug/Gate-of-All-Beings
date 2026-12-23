@@ -1,0 +1,28 @@
+/* Shared entry semantics. Keep the Lingxi palette as the source for all hosts. */
+@import './lingxi.css';
+
+:root, [data-ling-theme] {
+  --page-paper: var(--ling-surface);
+  --page-ink: var(--ling-text);
+  --page-copy: var(--ling-text-muted);
+  --page-wash: var(--ling-surface-sunk);
+  --page-action: var(--ling-accent-strong);
+  --page-on-action: var(--ling-on-accent);
+  --page-danger: #993d2c;
+  --page-on-danger: var(--ling-paper-50);
+  --page-radius: 8px;
+  --page-gap: var(--ling-sp-2);
+  --page-size: 14px;
+  --page-tap: var(--ling-tap);
+}
+
+:root[data-theme="dark"], [data-ling-theme="night"] {
+  --page-paper: var(--ling-forest-900);
+  --page-ink: var(--ling-paper-50);
+  --page-copy: var(--ling-moss-300);
+  --page-wash: var(--ling-forest-800);
+  --page-action: var(--ling-moss-300);
+  --page-on-action: var(--ling-forest-950);
+  --page-danger: #ffb49e;
+  --page-on-danger: var(--ling-forest-950);
+}

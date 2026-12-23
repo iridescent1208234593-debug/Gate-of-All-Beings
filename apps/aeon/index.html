@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 
   <!-- ============ SEO / SOCIAL META ============ -->
+  <link rel="stylesheet" href="/shared/shared-ui/entry.css">
   <title>AEON — Browser God-Game &amp; Civilization Sim Where Every Creature Has a Neural Net</title>
   <meta name="description" content="AEON is a free open-source browser god-game &amp; civilization simulator where every creature is a real, evolving neural network. WorldBox x Civ artificial life — no install, runs offline." />
   <meta name="keywords" content="god game, civilization sim, neural network game, artificial life, alife, genetic algorithm, evolution simulator, agent-based simulation, emergent gameplay, WorldBox, Civ, sandbox game, browser game, HTML5 canvas game, open source game, indie game, no install, offline game" />
@@ -69,7 +70,7 @@
       <h1>AEON</h1>
       <p class="tagline">a living world of evolving minds</p>
       <div class="loading-bar"><div class="loading-bar-fill" id="loadbar"></div></div>
-      <p class="loading-status" id="loadstatus">seeding the world…</p>
+      <p class="loading-status" role="status" id="loadstatus">seeding the world…</p>
     </div>
   </div>
 
@@ -233,7 +234,7 @@
 
       <div id="homeland-note" class="homeland-note">Your people will settle a fertile homeland of their own, far from rivals.</div>
 
-      <button id="create-begin" class="big-btn create-begin">Begin their story</button>
+      <button id="create-begin" class="big-btn create-begin entry-action">Begin their story</button>
     </div>
   </div>
 
@@ -282,7 +283,7 @@
         <p class="help-win"><b>Grow</b> your population, climb the <b>tech</b> tree, adopt <b>civics</b> (governments), and survive your rivals. Pick a <b>Destiny</b> in the nation panel for a clear victory goal — reach a set number of souls, or be the last nation standing. <span class="help-lose">If your nation hits 0 people, it's over.</span></p>
       </div>
 
-      <button id="modal-start" class="big-btn">Got it — let's play</button>
+      <button id="modal-start" class="big-btn entry-action">Got it — let's play</button>
     </div>
   </div>
 

@@ -64,7 +64,10 @@ function send(res, code, obj) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 function serveStatic(res, urlPath) {
   const rel = urlPath === '/' ? '/index.html' : urlPath;
-  fs.readFile(path.join(__dirname, 'public', rel), (err, data) => {
+  const shared = /^\/shared\/shared-ui\/(entry|tokens|lingxi)\.css$/.test(rel);
+  const file = shared ? path.join(__dirname, '../../packages/shared-ui', path.basename(rel))
+                      : path.join(__dirname, 'public', rel);
+  fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); res.end('404'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(rel)] || 'application/octet-stream' });
     res.end(data);
