@@ -687,13 +687,12 @@
 <link rel="stylesheet" href="/design-system/ui/intro-controls.css?v=20261027z">
 <link rel="stylesheet" href="/shared/shared-ui/lingxi.css?v=20261125a">
 <link rel="stylesheet" href="/shared/shared-ui/guide.css?v=20261125a">
-<link rel="stylesheet" href="/homepage.css?v=20261027z">
-<link rel="stylesheet" href="/archive-frames.css?v=20261223a">
+<link rel="stylesheet" href="/homepage.css?v=archive-20261011-r1">
 <link rel="stylesheet" href="/nav-extras.css?v=20261203">
 <link rel="stylesheet" href="/legal.css?v=20261106">
 <link rel="preload" as="script" href="/design-system/ui/lxh-intro.js?v=20261027z">
 <link rel="preload" as="script" href="/assets/gate/gate-scene.js?v=20261027z">
-<link rel="preload" as="script" href="/homepage.js?v=20261027z">
+<link rel="preload" as="script" href="/homepage.js?v=archive-20261011-r1">
 <script>document.documentElement.classList.add('home-booting');</script>
 <script src="/oc-revisions.js?v=20261026"></script>
 <script defer src="/shared/shared-ui/xiaohei/bootstrap.js?v=textarea-74918fc165"></script>
@@ -953,12 +952,11 @@
       <div class="archive-room-heading">
         <span class="archive-room-kicker">XIMU HUIGUAN · ARCHIVE ROOM</span>
         <h2>西木会馆档案室</h2>
-        <p>翻开《罗小黑战记》的角色档案，为自己的角色写下第一笔，或沿着<a href="/map/">罗小黑世界地图</a>去看看各地的会馆。</p>
+        <p>在《罗小黑战记》的世界里，翻阅官方记录，写下自己的角色，也看看其他创作者带来的故事。</p>
       </div>
       <div class="archive-room-tools"><button id="archiveReset" type="button" hidden>← 三列档案</button><button id="heroReturn" type="button">↑ 返回开场</button></div>
       <div class="archive-door-grid" aria-label="档案室目录">
         <section class="archive-door" data-door="official">
-          <div class="door-head">
           <button class="door-main" type="button" aria-label="官方角色档案" aria-expanded="false" aria-controls="officialContent">
             <span class="door-number">01</span>
             <span class="door-title">官方角色档案</span>
@@ -966,18 +964,8 @@
             <span class="door-description">从名字、能力到人物关系，查阅原作角色的故事。</span>
             <span class="door-arrow" aria-hidden="true">↗</span>
           </button>
-          <a class="door-sub" href="/works.html" aria-label="官方角色同人画廊（官方角色档案 · 副册）">
-            <span class="door-sub-spine" aria-hidden="true"><span>同人画廊</span></span>
-            <span class="door-sub-face" aria-hidden="true">
-              <span class="door-number">01 · 副册</span>
-              <span class="door-title">官方角色同人画廊</span>
-              <span class="door-english">Official Character Fan Art</span>
-              <span class="door-arrow">↗</span>
-            </span>
-          </a>
-          </div>
           <div class="archive-body" id="officialContent">
-            <div class="archive-links"><a href="/gallery.html">角色画廊 · 主册 ↗</a><a href="/works.html">官方角色同人画廊 · 副册 ↗</a><a href="/relation.html">人物关系图 ↗</a><a href="/stickers.html">罗小黑表情包收录 ↗</a><button id="homeScribeApply" type="button">申请成为编辑</button></div>
+            <div class="archive-links"><a href="/gallery.html">角色画廊 ↗</a><a class="archive-expanded-link" href="/works.html">官方角色同人画廊 · 副册 ↗</a><a href="/relation.html">人物关系图 ↗</a><a href="/stickers.html">罗小黑表情包收录 ↗</a><button id="homeScribeApply" type="button">申请成为编辑</button></div>
             <div class="archive-search"><input id="homeOfficialSearch" type="search" placeholder="搜索官方角色" aria-label="搜索官方角色"><span id="homeOfficialCount"></span></div>
             <div id="homeOfficialGrid" class="home-character-grid" aria-live="polite"><p class="archive-note">正在翻开官方档案…</p></div>
             <button id="homeOfficialMore" class="archive-more" type="button" hidden>更多角色 ↓</button>
@@ -993,7 +981,7 @@
           </button>
           <div class="archive-body" id="registrationMount">
             <a class="registration-poster" href="/haibao/">自定义角色配色海报 ↗</a>
-            <a class="registration-poster" href="/hero.html">详细设定登记 ↗</a>
+            <a class="registration-poster archive-expanded-link" href="/hero.html">详细设定登记 ↗</a>
             <div class="registration-preview"><img loading="lazy" src="/api/official/img?cid=1&n=0&t=1" alt="罗小黑" decoding="async"><p>名字、能力、经历。<br>从这里，留下你的角色档案。</p><span>在这一列向下滑，逐页写下角色。</span></div>
           </div>
         </section>
@@ -4558,7 +4546,7 @@ if (new URLSearchParams(location.search).get('openauth')) initialLoginCheck.then
 
 <script src="/design-system/ui/lxh-intro.js?v=20261027z"></script>
 <script src="/assets/gate/gate-scene.js?v=20261027z"></script>
-<script src="/homepage.js?v=20261027z"></script>
+<script src="/homepage.js?v=archive-20261011-r1"></script>
 <script src="/shared/shared-ui/site-nav.js?v=directory-20261223"></script>
 <script src="/homepage-chrome.js?v=20261027z"></script>
 <script src="/homepage-content.js?v=20261223"></script>

@@ -173,8 +173,9 @@
       document.body.classList.remove('home-intro');
     }
     if (event === 'BROWSE') { state.browsing = true; state.phase = 'archive'; }
-    if (event === 'SELECT' || event === 'CLOSE') {
-      var old = state.selected;
+    var switching = event === 'SELECT' || event === 'CLOSE';
+    var old = state.selected;
+    if (switching) {
       state.selected = event === 'SELECT' ? value : null;
       state.browsing = state.selected === 'character';
       state.phase = state.selected ? 'active' : 'archive';
@@ -182,6 +183,7 @@
       flow.classList.toggle('has-active-archive', !!state.selected);
       if (state.selected) grid.dataset.selected = state.selected; else delete grid.dataset.selected;
       delete grid.dataset.focus;
+      delete grid.dataset.edgeFocus;
       reset.hidden = !state.selected;
       grid.querySelectorAll('.archive-door').forEach(function (door) {
         var active = door.dataset.door === state.selected;
@@ -190,10 +192,19 @@
       });
       if (registration.parentNode !== registrationMount) registrationMount.appendChild(registration);
       if (location.hash === '#charForm' || state.selected === 'character') history.replaceState(null, '', state.selected === 'character' ? '#charForm' : location.pathname + location.search);
-      if (!options || options.scroll !== false) window.scrollTo({ top: geometry.archiveTop - 76, behavior: reduced ? 'instant' : 'smooth' });
-      if (event === 'CLOSE' && old) grid.querySelector('[data-door="' + old + '"] .door-main').focus({ preventScroll: true });
     }
-    render(); schedule();
+    // Reveal the registration form before scrollTo reads the document height.
+    // Otherwise the short preview clamps the first scroll and the page jumps.
+    render();
+    if (switching) {
+      if (!options || options.scroll !== false) window.scrollTo({ top: geometry.archiveTop - 76, behavior: reduced ? 'instant' : 'smooth' });
+      if (event === 'CLOSE' && old) {
+        grid.querySelector('[data-door="' + old + '"] .door-main').focus({ preventScroll: true });
+        // Returning focus fires focusin. Keep the three columns at rest until the next interaction.
+        delete grid.dataset.focus;
+      }
+    }
+    schedule();
   }
 
   function setTheme(id, syncPage) {
