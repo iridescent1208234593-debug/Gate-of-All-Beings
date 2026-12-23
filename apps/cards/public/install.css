@@ -110,3 +110,10 @@
   .mode-hall__heading:has(.gate-hall-links) .mode-hall__eyebrow { display: none; }
   .mode-hall .gate-hall-links { margin-top: 6px; }
 }
+/* On wide phones the server switch stays in the outer window, while the hall
+   and its directory are inside the orientation iframe. Keep both links above it. */
+@media (pointer: coarse) and (min-width: 761px) and (max-height: 410px) {
+  .zszm-game .game-main.view-home:has(.gate-hall-links) { padding-top: 8px; }
+  .game-main.view-home:has(.gate-hall-links) > .feature-guide { padding-block: 9px; margin-bottom: 6px; }
+  .mode-hall .gate-hall-links { margin-top: 6px; }
+}
