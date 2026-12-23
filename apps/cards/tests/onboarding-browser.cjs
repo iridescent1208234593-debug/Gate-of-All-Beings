@@ -78,6 +78,23 @@ async function main() {
       const page = await browser.newPage();
       page.on('pageerror', error => runtimeErrors.push(error));
       await page.goto('http://127.0.0.1:' + server.address().port);
+      // Enable the shared input skins without needing the pet model or its artwork.
+      await page.addStyleTag({ path: path.join(root, '../../packages/shared-ui/xiaohei/site-pet.css') });
+      await page.locator('#username').focus();
+      for (const theme of ['cat', 'kitchen']) {
+        const fields = await page.evaluate(theme => {
+          const html = document.documentElement;
+          html.classList.add('qxp-integrated');
+          html.dataset.qxpSearchTheme = theme;
+          html.dataset.qxpFrameTone = 'gold';
+          const id = getComputedStyle(document.querySelector('#username'));
+          const search = getComputedStyle(document.querySelector('#race-search'));
+          return { image: id.borderImageSource, shadow: id.boxShadow, search: search.borderImageSource };
+        }, theme);
+        assert.equal(fields.image, 'none');
+        assert.equal(fields.shadow, 'none');
+        assert.match(fields.search, /ime-skin/);
+      }
       run = (fn, args) => page.evaluate(fn, args);
     } catch (error) { await close(); throw error; }
   }

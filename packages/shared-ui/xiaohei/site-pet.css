@@ -76,8 +76,8 @@ html[data-qxp-cursor-theme=system] #qxp-drag{cursor:grab}html[data-qxp-cursor-th
 @media(prefers-reduced-motion:reduce){#qxp-toolbar,#qxp .qxp-icon{transition:none}}
 
 
-/* Existing edit fields keep native input; only their shell uses the licensed skin. */
-html.qxp-integrated:not([data-qxp-search-theme=site]) :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *){
+/* The Gate opening already frames its username inside the ID field. */
+html.qxp-integrated:not([data-qxp-search-theme=site]) :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *, :where(.gate-onboarding #login-form #username)){
  border-style:solid;border-color:transparent;border-width:18px 65px 6px 12px;
  border-image:url("/__xiaohei/ime-skin2_1.png") 16 76 16 13 fill / 12px 65px 12px 11px stretch;
  padding:2px 8px;background:transparent;
@@ -86,12 +86,12 @@ html.qxp-integrated:not([data-qxp-search-theme=site]) :is(input:not([type]),inpu
 
 /* The source art reserves space above the writing surface for the cat.
    Keep the nine-slice artwork fixed; center the native text 6px lower. */
-html.qxp-integrated:not([data-qxp-search-theme=site]) :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *):focus-visible{
+html.qxp-integrated:not([data-qxp-search-theme=site]) :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *, :where(.gate-onboarding #login-form #username)):focus-visible{
  outline:2px solid #877348;outline-offset:2px;
 }
 
 /* Independent UI preferences. Site mode leaves the native site field styling intact. */
-html.qxp-integrated[data-qxp-search-theme=kitchen] :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *){
+html.qxp-integrated[data-qxp-search-theme=kitchen] :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *, :where(.gate-onboarding #login-form #username)){
  border-width:28px 98px 12px 24px;
  border-image:url("/__xiaohei/ime-skin1.png") 35 134 26 58 fill / 24px 98px 18px 42px stretch;
  min-height:70px;padding:1px 9px;
@@ -99,7 +99,7 @@ html.qxp-integrated[data-qxp-search-theme=kitchen] :is(input:not([type]),input[t
 html.qxp-integrated[data-qxp-frame-tone=pine]{--qxp-frame-color:#456657}
 html.qxp-integrated[data-qxp-frame-tone=indigo]{--qxp-frame-color:#405578}
 html.qxp-integrated[data-qxp-frame-tone=gold]{--qxp-frame-color:#97773e}
-html.qxp-integrated[data-qxp-frame-tone]:not([data-qxp-frame-tone=original]) :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *){
+html.qxp-integrated[data-qxp-frame-tone]:not([data-qxp-frame-tone=original]) :is(input:not([type]),input[type=text],input[type=search],textarea):not(form:has(input[type=password]) *, :where(.gate-onboarding #login-form #username)){
  box-shadow:0 1px 0 1px var(--qxp-frame-color);border-radius:8px;
 }
 html.qxp-integrated[data-qxp-frame-tone]:not([data-qxp-frame-tone=original]) :is(#qxp .qxp-icon,#qxp-menu,#qxp-credit){border-color:var(--qxp-frame-color)}
