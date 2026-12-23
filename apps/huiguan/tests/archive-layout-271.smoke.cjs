@@ -11,7 +11,7 @@ const indexHtml = fs.readFileSync(path.join(huiguanDir, 'index.html'), 'utf8');
 // UI 1.0 stays out of the real page; the harness injects it only for CSS coverage.
 const testHtml = indexHtml
   .replace('<html lang="zh-CN">', '<html lang="zh-CN" class="archive-home">')
-  .replace('</head>', '<link rel="stylesheet" href="/archive-layout.css"></head>');
+  .replace(/<link [^>]*href="\/archive-frames\.css[^>]*>/, '<link rel="stylesheet" href="/archive-layout.css">$&');
 
 // Static checks against real files
 assert.equal(cssText.includes('!important'), false, 'archive-layout.css must have zero !important declarations');
@@ -19,6 +19,7 @@ assert.equal(/\.archive-door-grid[^{]*\{[^}]*display\s*:\s*flex/.test(cssText), 
   '.archive-door-grid must not use flex layout');
 assert(cssText.includes('.home-character-grid > .archive-note {\n  grid-column: 1 / -1;'),
   '.archive-note must span full grid row');
+assert(indexHtml.includes('/archive-frames.css'), 'the homepage must load its archive frames');
 assert.equal(indexHtml.includes('archive-layout.css'), false, 'index.html must not inject archive-layout.css');
 assert.equal(indexHtml.includes('class="archive-home"'), false, 'index.html must not inject archive-home');
 
@@ -70,6 +71,26 @@ const server = http.createServer((req, res) => {
   }
   return send('', 'text/plain', 404);
 });
+
+async function checkFrames(page) {
+  const { heading, cards } = await page.evaluate(() => ({
+    heading: parseFloat(getComputedStyle(document.querySelector('.archive-room-heading h2')).fontSize),
+    cards: [...document.querySelectorAll('.archive-door')].map(door => {
+      const style = getComputedStyle(door);
+      const main = getComputedStyle(door.querySelector('.door-main'));
+      return {
+        border: ['Top', 'Right', 'Bottom', 'Left'].every(side => parseFloat(style['border' + side + 'Width']) > 0),
+        fill: style.backgroundImage,
+        padding: parseFloat(style.paddingInlineStart),
+        rule: parseFloat(main.borderBottomWidth),
+      };
+    }),
+  }));
+  assert(heading >= 32, 'the title must retain its hierarchy without design-system fonts');
+  assert(cards.every(c => c.border && c.padding >= 12 && c.rule > 0 && c.fill !== 'none'),
+    'each archive needs a complete frame, inset, tint and heading rule');
+  assert.equal(new Set(cards.map(c => c.fill)).size, 3, 'each archive has its own tint');
+}
 
 async function openArchive(page, base) {
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
@@ -125,6 +146,17 @@ async function openArchive(page, base) {
     assert(Math.abs(idleCheck.cols[0] - idleCheck.cols[1]) < 2, 'idle columns must be equal width');
     assert.equal(idleCheck.subDisplay, 'none', 'A3: floating .door-sub must be hidden');
 
+    // Check the homepage with and without the older archive layout overrides.
+    for (const legacy of [false, true]) {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(({ legacy, theme }) => {
+          document.documentElement.classList.toggle('archive-home', legacy);
+          document.documentElement.dataset.theme = theme;
+        }, { legacy, theme });
+        await checkFrames(page);
+      }
+    }
+
     // 2. Hover state (data-focus="official" widens col 01 and dims col 02)
     await page.evaluate(() => document.querySelector('.archive-door-grid').setAttribute('data-focus', 'official'));
     await page.waitForTimeout(550);
@@ -176,6 +208,7 @@ async function openArchive(page, base) {
     await page.waitForTimeout(500);
     const retVis = await page.evaluate(() => getComputedStyle(document.querySelector('.archive-door[data-door="official"]')).visibility);
     assert.equal(retVis, 'visible');
+    await checkFrames(page);
 
     // 5. Empty data & 6. API error via real fetch() (A4: .archive-note spans full grid width)
     for (const mode of ['empty', 'error']) {
@@ -203,6 +236,7 @@ async function openArchive(page, base) {
     });
     const mPage = await mobileCtx.newPage();
     await openArchive(mPage, base);
+    await checkFrames(mPage);
     const mobileIdle = await mPage.evaluate(() => ({
       cols: getComputedStyle(document.querySelector('.archive-door-grid')).gridTemplateColumns.split(' ').length,
       overflow: document.documentElement.scrollWidth,

@@ -148,6 +148,20 @@
     '}',
     '@media(max-width:380px){#qc-nav .qc-links>a{padding:0 5px}}',
     '@media(max-width:880px){#qc-nav .qc-links>a{display:none}#qc-nav .qc-more>summary{font-size:inherit;padding:0 8px}#qc-nav .qc-more-panel .qc-panel-site{display:flex}#qc-nav .qc-more-panel .qc-panel-sites-head{display:block}}',
+    '#qc-nav .qc-more-panel{width:min(370px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:12px;overscroll-behavior:contain;background:var(--qc-nav-ink)}#qc-nav[data-tone="light"] .qc-more-panel{background:var(--qc-nav-paper)}',
+    '#qc-nav .qc-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}',
+    '#qc-nav .qc-directory a{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;border-radius:7px;padding:10px 4px;min-height:46px;line-height:1.35;background:var(--qc-hover);border:1px solid var(--qc-edge);font:600 13px/1.5 system-ui,sans-serif;letter-spacing:0}',
+    '#qc-nav .qc-directory a:hover,#qc-nav .qc-directory a:focus-visible{border-color:var(--qc-mark)}',
+    '#qc-nav .qc-directory svg{width:18px;height:18px;fill:none;stroke:var(--qc-mark);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}',
+    '#qc-nav a.qc-repo{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:30px;padding:0 9px;font:600 12px/1 system-ui,sans-serif;letter-spacing:0;border:1px solid var(--qc-edge);border-radius:999px;background:var(--qc-hover)}',
+    '#qc-nav a.qc-repo:hover{border-color:var(--qc-mark)}#qc-nav .repo-stars{font-variant-numeric:tabular-nums;color:var(--qc-mark)}',
+    '#qc-nav[data-tone="light"] .repo-stars{color:var(--qc-fg)}',
+    '@media(max-width:390px){#qc-nav a.qc-repo{gap:3px;padding:0 5px;font-size:11px}#qc-nav:has(.qc-repo) .qc-right{gap:4px}#qc-nav:has(.qc-repo) .auth-bar>a:first-child:last-child{padding:0 6px}}',
+    '@media(max-width:350px){#qc-nav:has(.qc-repo){padding-inline:4px}#qc-nav:has(.qc-repo) .qc-brand img{width:21px;height:21px}#qc-nav:has(.qc-repo) .qc-more>summary{padding:0 4px}}',
+    '#qc-nav .qc-more-panel .qc-panel-group{display:block;padding:12px 10px 5px;margin:4px 0 0;border-top:1px solid var(--qc-edge);color:var(--qc-mark);font-weight:600;letter-spacing:.15em}',
+    '@media(min-width:881px) and (max-width:1120px){#qc-nav .qc-more-panel{left:auto;right:0}}',
+    '@media(max-width:880px){#qc-nav .qc-more-panel{position:fixed;left:8px;top:calc(var(--qc-nav-h) + 4px);max-width:calc(100vw - 16px)}}',
+    '@media(max-width:380px){#qc-nav .qc-directory a{flex-direction:column;gap:3px;font-size:12px}}',
     'body:has(#qc-nav) #QcAccountBar{display:none}',
     '@media(prefers-reduced-motion:reduce){#qc-nav *{transition:none}}'
   ].join('\n');
@@ -199,8 +213,28 @@
       links.appendChild(link);
     });
     var menu = el('details', 'qc-more');
-    menu.innerHTML = '<summary aria-label="更多去处">更多</summary>';
+    menu.innerHTML = '<summary aria-label="站点目录">目录</summary>';
     var panel = el('div', 'qc-more-panel');
+    var quick = el('div', 'qc-directory');
+    quick.setAttribute('role', 'group');
+    quick.setAttribute('aria-label', '常用入口');
+    [
+      ['罗小黑世界地图', '/map/', 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16'],
+      ['安装众生之门到手机', domains.url('zszm', '/install.html'), 'M7 3H5v18h14V3h-2M12 2v12m-4-4 4 4 4-4m-5 8h2']
+    ].forEach(function (entry) {
+      var link = el('a');
+      link.href = entry[1];
+      var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      var path = document.createElementNS(icon.namespaceURI, 'path');
+      path.setAttribute('d', entry[2]);
+      icon.appendChild(path);
+      link.appendChild(icon);
+      link.appendChild(el('span', '', entry[0]));
+      quick.appendChild(link);
+    });
+    panel.appendChild(quick);
     // 窄屏（≤880px）下顶部站点链接收纳进面板，桌面端隐藏以避免重复。
     panel.appendChild(el('small', 'qc-panel-sites-head', '站点'));
     SITES.forEach(function (site) {
@@ -235,6 +269,29 @@
 
     var right = el('div', 'qc-right');
     var slot = el('div', 'qc-nav-slot'); right.appendChild(slot);
+    if (domains.service(location.hostname) === 'huiguan') {
+      var repo = el('a', 'qc-repo', 'GitHub');
+      repo.href = 'https://github.com/iridescent1208234593-debug/Gate-of-All-Beings';
+      repo.target = '_blank';
+      repo.rel = 'noopener noreferrer';
+      repo.title = '在 GitHub 查看众生之门或点 Star';
+      var count = el('span', 'repo-stars', '★');
+      repo.appendChild(count);
+      right.appendChild(repo);
+      // Same-origin public counts. Never wait on GitHub to show the link.
+      fetch('/api/project/github', { credentials: 'omit' })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (stats) {
+          var stars = stats.stargazers_count;
+          if (!Number.isSafeInteger(stars) || stars < 0) return;
+          count.textContent = '★ ' + stars.toLocaleString('zh-CN');
+          repo.title = '众生之门 · ' + stars + ' Stars';
+          if (Number.isSafeInteger(stats.forks_count) && stats.forks_count >= 0) {
+            repo.title += ' · ' + stats.forks_count + ' Forks';
+          }
+          repo.setAttribute('aria-label', '在 GitHub 打开众生之门仓库，' + stars + ' 颗星，新窗口打开');
+        }).catch(function () { /* Keep the direct link offline. */ });
+    }
     var auth = document.getElementById('authBar');
     if (!auth) { auth = el('div', 'auth-bar'); auth.id = 'authBar'; }
     else auth.classList.add('auth-bar');
