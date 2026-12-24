@@ -17,6 +17,10 @@ const assets = new Map([
     ['/static/' + script + '.js', 'apps/huiguan-lab/web/static/' + script + '.js']),
   ['/art-orders/', 'apps/art-orders/index.html'],
   ['/art-orders/app.js', 'apps/art-orders/app.js'],
+  ['/art-orders/favicon.png', 'apps/huiguan/favicon.png'],
+  ['/design-system/design-system.css', 'apps/huiguan/design-system/design-system.css'],
+  ...['4641f2bf79dc5e075d054686b587bd8c.png', '9858a69275873c24fa565c7a3a2a21f8.png']
+    .map(file => ['/shared/shared-ui/lxh/scenes/' + file, 'packages/shared-ui/lxh/scenes/' + file]),
   ['/static/lab.css', 'apps/huiguan-lab/web/static/lab.css'],
   ['/art-orders/project.html', 'apps/art-orders/project.html'],
   ...['project.css', 'style.css', 'project.mjs'].map(file => ['/art-orders/' + file, 'apps/art-orders/' + file]),
@@ -39,6 +43,8 @@ async function run(browser, width) {
     const el = document.activeElement;
     return el.matches(s) && el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineWidth) >= 2;
   }, selector), true, selector);
+  const hallMark = path.join(root, 'apps/huiguan/assets/ximu-white.png');
+  const withMark = fs.existsSync(hallMark) && width > 760;
   let release, pending, boardRequests = 0, artRequests = 0, commits = 0;
   const blockNext = () => { pending = new Promise(resolve => { release = resolve; }); };
   async function failPending() {
@@ -85,6 +91,9 @@ async function run(browser, width) {
     if (p === '/api/monitor') return route.fulfill({status: 503});
     if (p === '/admin/api/overview' || p === '/admin/api/login') return route.fulfill({status: 401});
     if (p === '/art-orders/config.js') return send('window.GUILD_CONFIG={}');
+    if (p === '/art-orders/assets/ximu-white.png') {
+      return route.fulfill(withMark ? {path: hallMark} : {status: 404});
+    }
     if (p === '/api/art/approved') return route.fulfill({json: {assets: []}, status: ++artRequests === 1 ? 503 : 200});
     if (assets.has(p)) return route.fulfill({path: path.join(root, assets.get(p))});
     if (!p.includes('/fonts/') && p !== '/favicon.ico') errors.push(p);
@@ -162,6 +171,10 @@ async function run(browser, width) {
     await fits();
     await page.goto(origin + '/art-orders/');
     await page.locator('.group-directory').waitFor();
+    await page.waitForFunction(() => document.querySelector('.hall-mark').complete);
+    assert.equal(await page.locator('.hall-mark').isVisible(), withMark);
+    assert.match(await page.locator('.sidebar .brand').innerText(), /西木会馆/);
+    assert.equal(await page.locator('#desk-new').count(), 0);
     await fits();
     await page.goto(origin + '/art-orders/project.html');
     await page.locator('#status[role=alert]').waitFor();

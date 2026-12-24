@@ -2,11 +2,14 @@
    Fallbacks match the original guild palette on standalone static previews. */
 .project-view { color:var(--ling-text,var(--ink)); background:var(--ling-bg,#f4f5eb); font-family:var(--ling-font-ui,"Noto Sans SC",sans-serif); line-height:1.7; }
 .project-view [hidden] { display:none !important; }
-.project-view .project-sidebar { overflow-y:auto; }
+.project-view .project-sidebar { overflow-y:auto; background:var(--ling-forest-800,var(--ink)); width:232px; padding:24px 16px; }
+.project-sidebar .project-mark { width:68px; height:68px; background:url("assets/ximu-white.png") center / contain no-repeat; flex:none; }
+.project-sidebar .brand { padding-bottom:20px; border-bottom:1px solid var(--ling-line-strong); }
+.project-sidebar .brand small { color:var(--ling-moss-300,var(--line)); }
 .project-sidebar nav a { display:block; padding:12px; border-radius:var(--ling-r-md,10px); color:#dce5ce; text-decoration:none; font-size:14px; min-height:44px; }
 .project-sidebar nav a:hover,.project-sidebar nav a[aria-current] { background:#e8edda; color:#304b41; }
 .project-sidebar-note { margin-top:auto; padding:32px 12px 0; font-size:13px; color:#c4d0bb; }
-.project-view .project-main { max-width:1600px; margin-left:236px; padding:0 var(--ling-gutter,32px); }
+.project-view .project-main { max-width:1600px; margin-left:232px; padding:0 var(--ling-gutter,32px); }
 .project-view .project-top { min-height:64px; height:auto; padding:16px 0; gap:12px; flex-wrap:wrap; }
 .project-top a,.project-link { color:var(--ling-accent-strong,var(--green)); text-underline-offset:4px; font-size:13px; }
 .project-heading { padding:32px 0 24px; }
@@ -48,7 +51,8 @@
 @media(max-width:1120px) { .project-layout { grid-template-columns:minmax(0,1fr); } .project-tools { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) {
   .project-view .project-sidebar { position:static; width:auto; height:auto; padding:16px; display:block; }
-  .project-sidebar .brand { font-size:19px; }
+  .project-sidebar .brand { font-size:19px; padding-bottom:0; }
+  .project-sidebar .project-mark { width:46px; height:46px; }
   .project-sidebar .nav-label,.project-sidebar-note { display:none; }
   .project-sidebar nav { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; }
   .project-sidebar nav a { font-size:14px; padding:8px 10px; white-space:normal; min-height:44px; display:flex; align-items:center; }
