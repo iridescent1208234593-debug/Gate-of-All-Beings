@@ -1,0 +1,29 @@
+# iridescently 作品使用声明
+
+**未经权利人另行书面许可，不得利用受本声明约束的作品直接或间接获利。** 免费提供、改名、修改、翻译、移植或与其他产品捆绑，均不免除这一限制。
+
+本声明仅适用于 iridescently 在本项目中有权独立决定许可条件的原创部分，包括代码、文档、游戏设计的具体表达、图像、模型、音视频和个人标识。著作权及其他权利由各自权利人保留。
+
+## 禁止的商业利用
+
+- 出售、出租、收费下载、付费代搭建、代部署或作为收费委托的交付内容。
+- 通过广告、内购、订阅、会员、抽成、付费服务器或其他服务变现。
+- 用于带货、商业推广、赞助内容、营利性直播、视频分成、打赏获利、付费课程或商业产品。未实际盈利也不构成许可。
+
+## 权利边界
+
+- 本声明不额外授予复制、改编、训练、发布、转授权或再分发权。非商业使用也须遵守适用的具体许可。正常访问、个人游玩和观看按作品已有的使用条件进行。
+- 不授予独立提取、替换或复用佳霖图形、iridescently 标识和声音标识的权利。不得冒充官方或暗示获得了合作、背书或授权。
+- 第三方、上游开源项目、原作及共创者的权利和许可独立保留。已依法取得的既有授权、依法无需许可的使用及平台条款明确允许的行为不受本声明影响。不得将第三方素材或他人贡献视为 iridescently 可以代为授权的内容。
+
+---
+
+## No commercial use of original iridescently material
+
+No direct or indirect commercial exploitation of original material controlled by iridescently is permitted without separate written permission from the rights holder. This includes sales, paid hosting or services, ads, subscriptions, in-app purchases, commercial promotion, sponsorships, monetized videos or streams, revenue sharing and tips. Offering a copy for free, modifying it or failing to earn a profit does not waive this restriction.
+
+This notice grants no additional reuse, distribution, sublicensing or branding rights. Specific permissions, prior lawful grants, statutory exceptions, platform rights and third-party licenses remain unaffected. It does not restrict upstream software or independent contributors' rights. All other rights are reserved by their respective holders.
+
+## 仓库内的具体许可
+
+[许可与权利边界](docs/LEGAL.md)中的逐文件标记、单独授权和上游许可继续有效。本声明不增加 PolyForm 适用文件，也不对已有独立许可的代码附加条件。共创者自行保有其作品的权利。

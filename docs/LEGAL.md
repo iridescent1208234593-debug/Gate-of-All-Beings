@@ -48,7 +48,7 @@
 | `apps/activation-core` | MIT | `apps/activation-core/LICENSE` |
 | `apps/aeon` | MIT | `apps/aeon/LICENSE` |
 | `apps/softie` | MIT | `apps/softie/LICENSE` |
-| `apps/www/gallery-engine` | MIT（Codrops） | `apps/www/gallery-engine/LICENSE` |
+| `apps/www/gallery-engine` | Codrops 原作及已按 MIT 发布的部分适用 MIT，新增内容与媒体见 [RIGHTS.md](../apps/www/gallery-engine/RIGHTS.md) | `apps/www/gallery-engine/LICENSE` |
 | `apps/slay` | AGPL-3.0-or-later | `apps/slay/LICENSE` |
 | `apps/cards`、`apps/slay` 的 `package.json` | `AGPL-3.0-or-later` 声明 | 同上 |
 | `apps/world-map/public/licenses/` | Noto Serif SC（OFL）等字体许可 | 该目录内文本 |
@@ -72,7 +72,7 @@
 
 ## 商业使用与变更
 
-- 商业用途请先联系项目负责人说明场景，取得书面许可后再用；本文不构成任何商业授权。
+- 未经权利人另行书面许可，不得利用 iridescently 保留权利的原创内容直接或间接获利，包括付费发行、广告、内购、商业服务、变现视频和商业推广。见[作品使用声明](../LICENSE.md)。本条不改变既有许可、上游许可、共创者的独立权利或法律允许的使用。
 - 修改本文、修改许可证文本、往登记表加条目，都必须走 PR 评审。降低既有保护（例如把某文件从非商业许可改为更宽松的许可）需要权利人明确同意。
 
 ## 相关文档

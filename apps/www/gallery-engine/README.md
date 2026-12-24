@@ -56,4 +56,4 @@ Follow Codrops: [X](http://www.x.com/codrops), [Facebook](https://www.facebook.c
 
 ## License
 
-[MIT](LICENSE)
+The [Codrops MIT license](LICENSE) covers the original gallery. See [rights and scope](RIGHTS.md) for original additions and media.
