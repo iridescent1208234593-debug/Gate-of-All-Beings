@@ -34,7 +34,7 @@ An unofficial, non-commercial fan project inspired by <i>The Legend of Hei</i>. 
 
 > **项目仍在持续开发。** 本仓库是公开主源码仓库，不是生产工作区。源码存在、候选验收、PR 合并、线上部署与客户端发包是不同状态；实际可用性以对应入口及发布记录为准。
 
-> **源码公开，不是统一开源授权（source-available）。** 本仓库默认不授予复用许可，仅经权利人明确标记的原创代码适用 [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)；上游代码与创作素材另有权利边界。[完整许可说明](docs/LEGAL.md)。
+> **源码公开，不是统一开源授权（source-available）。** 本仓库默认不授予复用许可，仅经权利人明确标记的原创代码适用 [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)；上游代码与创作素材另有权利边界。[完整许可说明](docs/LEGAL.md)。未经另行书面许可，不得将 iridescently 保留权利的原创内容用于直接或间接获利，详见[作品使用声明](LICENSE.md)。
 
 ## 立即体验
 
