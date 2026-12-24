@@ -55,6 +55,8 @@ const GAMES: Game[] = [
     desc: '捏一只自己的软软灵体，在林间空地与其他旅人相遇、贴贴、戳一下。', points: ['自定义灵体', '多人同场'] },
   { key: 'aeon', title: 'AEON', genre: '模拟 · 神经演化', shots: [aeon],
     desc: '每个生灵都用真实的神经网络思考：领导一个民族，或以神之手塑造世界，看文明兴衰。', points: ['生存 / 创造双模式', '神经网络生灵'] },
+  { key: 'snow-valley', title: '雪谷 · 隔绝', genre: '雪谷突防 · 触控 / 键鼠', shots: ['/playtest/snow-valley/cover.svg'],
+    desc: '撑开全向护罩飞越雪谷，控金反击，吞噬工事，制伏总指挥官。', points: ['自由飞行', '俯冲破障', '地下突入'] },
 ];
 const VOTE_KEY = 'zszm.journal-update-vote';
 const VOTER_KEY = 'zszm.journal-update-voter-id';

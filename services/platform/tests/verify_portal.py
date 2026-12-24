@@ -114,6 +114,8 @@ CHECKS = [
     ("zszm.iridescently.xyz", "/playtest/dongdong-rescue/", 200),
     ("zszm.iridescently.xyz", "/playtest/dongdong-rescue/index.html", 200),
     ("zszm.iridescently.xyz", "/playtest/dongdong-rescue/three.min.js", 200),
+    ("zszm.iridescently.xyz", "/app/shell/m/snow-valley", 200),
+    ("zszm.iridescently.xyz", "/playtest/snow-valley/missing.js", 404),
     ("zszm.iridescently.xyz", "/api/sso-user", 200),
     ("zszm.iridescently.xyz", "/api/progress/boards", 200),
     ("spirit.iridescently.xyz", "/api/progress/me", 200),
@@ -213,10 +215,10 @@ def wait(port, proc, timeout=25):
     return False
 
 
-def req(host, path, full=False):
+def req(host, path, full=False, *, method="GET"):
     c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
     try:
-        c.request("GET", path, headers={"Host": host, "X-Forwarded-Proto": "https"})
+        c.request(method, path, headers={"Host": host, "X-Forwarded-Proto": "https"})
         r = c.getresponse()
         body = r.read()
         return (r.status, body, r.headers) if full else (r.status, body)
@@ -297,6 +299,25 @@ def main():
                   and "<title>冬冬拯救行动模拟器</title>".encode() in body)
             fails += 0 if ok else 1
             print("%s  冬冬试玩返回游戏 HTML (%s)" % ("PASS" if ok else "FAIL", root))
+            # The shell probes with HEAD before opening its iframe. A cards SPA fallback also returns 200.
+            snow = "/playtest/snow-valley/"
+            st, _, headers = req("zszm." + root, snow, full=True, method="HEAD")
+            ok = st == 200 and headers.get_content_type() == "text/html"
+            total += 1
+            fails += int(not ok)
+            print("%s  %s HEAD %s -> %s" % ("PASS" if ok else "FAIL", root, snow, st))
+            for name, types in (("", ("text/html",)), ("index.html", ("text/html",)),
+                                ("snow.js", ("text/javascript", "application/javascript")),
+                                ("Jialin-Night.svg", ("image/svg+xml",)), ("fx/guard.mp3", ("audio/mpeg",))):
+                st, body, headers = req("zszm." + root, snow + name, full=True)
+                mime = headers.get_content_type()
+                expected = CODE_ROOT / "apps/www/playtest/snow-valley" / (name or "index.html")
+                ok = st == 200 and mime in types and bool(body) and expected.is_file() and body == expected.read_bytes()
+                if mime == "text/html":
+                    ok = ok and "<title>雪谷 · 隔绝 | Iridescently</title>".encode() in body and b"./snow.js" in body
+                total += 1
+                fails += int(not ok)
+                print("%s  %s%s -> %s %s" % ("PASS" if ok else "FAIL", root, snow + name, st, mime))
             _, _, headers = req("zszm." + root, "/", full=True)
             policy = headers.get("Content-Security-Policy-Report-Only", "")
             foreign = [other for other in ALLOWED_ROOTS if other != root and other in policy]

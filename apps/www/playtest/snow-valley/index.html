@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a2029"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>雪谷 · 隔绝 | Iridescently</title>
+<link rel="stylesheet" href="/shared/shared-ui/entry.css">
+<link rel="icon" href="./Jialin-Night.svg">
+<style>
+*{box-sizing:border-box}html,body{position:fixed;inset:0;background:#152d3a;color:#f7fbfa;margin:0;font:14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hud{pointer-events:none;z-index:2}#menu{position:absolute;inset:0;z-index:7;background:linear-gradient(90deg,#051721ee,#051721a6 32%,#0916221c 77%),linear-gradient(0deg,#071a27b3,transparent 46%);display:flex;align-items:center;padding: max(16px,env(safe-area-inset-top)) max(7.2vw,env(safe-area-inset-left));overflow:auto}
+#menu[hidden],#error[hidden]{display:none}article{position:relative;margin-block:auto;max-width:min(510px,93vw);padding:16px 0}
+.en,button small{font:600 10px/1.3 ui-monospace,monospace;letter-spacing:3px;color:#addfd7}
+h1{font-size:clamp(44px,10vmin,100px);line-height:1.05;letter-spacing:.08em;margin:.52em 0 .15em;font-weight:650}
+.en{letter-spacing:4px;color:#b6d4dd}.story{color:#f2f8fb;font-weight:500;margin:2em 0 .6em;font-size:clamp(15px,2.2vmin,19px)}
+#tips{max-width:33em;color:#bfd4de;line-height:1.9;font-size:13px}button{border:1px solid #c2dce047;color:inherit;background:#0b23366e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:inherit;letter-spacing:.08em;padding:13px 21px;margin:0;cursor:pointer;border-radius:4px;touch-action:manipulation}
+button:hover{border-color:#a4ece2}button#start{background:#acf3df;color:#092a32;border-color:transparent;font-weight:700;min-width:158px}button#start:after{content:" ↗";margin-left:18px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}#note{font-size:11px;color:#b8ced4;margin-top:14px;letter-spacing:.07em}
+#logo{position:absolute;right:max(6vw,env(safe-area-inset-right));bottom:7%;text-align:right;font-size:11px;color:#cdedec;letter-spacing:2px}
+#error{position:fixed;inset:0;z-index:10;background:#112635;padding:10vh 10vw}
+@media(max-height:510px){article{padding:0}h1{font-size:44px;margin:12px 0 5px}.story{margin:13px 0 4px}nav{margin-top:14px}button{padding:10px 16px}#tips{font-size:12px}#note{margin-top:8px}#logo{display:none}}
+@media(max-width:610px){#logo{display:none}#menu{background:linear-gradient(90deg,#041925df,#0419257a)}button{padding:11px 14px}button#start{min-width:0}.brand{font-size:9px;letter-spacing:2px}}
+#mark{width:33px;height:33px;vertical-align:middle;margin-right:9px}
+.brand,#ident b{color:#fbfaf7;font:italic 700 20px/1.2 "Century Schoolbook",Georgia,serif;letter-spacing:-.035em}
+#sound{margin-left:auto;padding:8px 13px;align-self:center;display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.06em;border-color:#b3ede645}
+#sound[aria-pressed=false] .waves{display:none}
+#sound[aria-pressed=true] .cross{display:none}
+#ident{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:17px;background:radial-gradient(ellipse at 50% 46%,#153640,#071621 70%);animation:leave 2.9s both;overflow:hidden;cursor:pointer}
+#ident[hidden]{display:none}
+#ident svg{width:clamp(94px,24vmin,188px);overflow:visible}
+#ident b{font-size:clamp(24px,5.3vmin,44px);animation:sign .55s 1.04s both}
+#ident path{stroke-dasharray:1;animation:draw .59s .26s both cubic-bezier(.3,0,.12,1)}
+#ident circle{transform-box:fill-box;transform-origin:center;animation:land .66s var(--delay) cubic-bezier(.16,.77,.25,1) both}
+#ident circle:nth-of-type(1){--delay:.02s;--dx:-70px;--dy:-460px}
+#ident circle:nth-of-type(2){--delay:.22s;--dx:-470px;--dy:225px}
+#ident circle:nth-of-type(3){--delay:.38s;--dx:470px;--dy:225px}
+#ident circle:nth-of-type(4){--delay:.56s;--dx:435px;--dy:-320px}
+#ident:before,#ident:after{content:"";position:absolute;top:46%;left:50%;width:46vmin;aspect-ratio:1;border-radius:50%;border:1px solid #a0fbe1;box-shadow:inset 0 0 32px #7affe83b;animation:shock 1.42s .65s both}
+#ident:after{animation-delay:.98s;border-color:#fff4db55}
+@keyframes shock{from{opacity:0;transform:translate(-50%,-50%) scale(.48)}18%{opacity:.65}to{opacity:0;transform:translate(-50%,-50%) scale(2.36)}}
+@keyframes land{from{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.12)}43%{opacity:1}78%{transform:scale(1.06)}to{transform:scale(1)}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes sign{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes leave{0%,77%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#ident{animation-duration:1.4s}#ident *,#ident:before,#ident:after{animation:none!important}#ident:before,#ident:after{display:none}}
+@media(max-width:620px){#sound{margin-left:0}nav{gap:8px}#sound span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}#sound{min-height:44px}#menu article{width:100%}}
+@media(max-height:410px){#mark{width:26px;height:26px}.brand{font-size:18px}#note{margin-top:5px}nav{margin-top:10px}}
+</style></head><body>
+<div id="ident" title="跳过片头" role="img" aria-label="佳霖 iridescently"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>佳霖</title><path pathLength="1" d="M256 129 V243 Q256 293 212.7 318 L113.972 375" stroke="#FBFAF7" stroke-width="128" fill="none" stroke-linejoin="round"/><circle cx="256" cy="129" r="90" fill="#2357F6"/><circle cx="113.9718" cy="375" r="90" fill="#FFB909"/><circle cx="398.028" cy="375" r="90" fill="#06BB89"/><circle cx="398.028" cy="211" r="54" fill="#FF4729"/></svg><b>iridescently</b></div>
+<canvas id="world"></canvas><canvas id="hud"></canvas><div id="controls" hidden></div>
+<section id="menu"><article>
+<div class="brand"><img id="mark" src="./Jialin-Night.svg" alt="佳霖">iridescently</div>
+<h1 id="title">雪谷 · 隔绝</h1><div class="en">SNOW VALLEY　/　FIELD</div>
+<div id="story" class="story">突破环形防区，进入地下指挥室。</div>
+<div id="tips">正在准备雪谷……</div>
+<nav><button id="start">开始突防</button><button id="close">指挥楼上空</button><button id="again" hidden>重新开始</button><button id="sound" aria-label="音效" aria-pressed="true" title="音效 · B"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M15.5 8.5q3 3.5 0 7M18 5q6 7 0 14"/><path class="cross" d="M16 9l6 6m0-6-6 6"/></svg><span>音效开</span></button></nav>
+<div id="note">浏览器轻量版　·　横屏游玩</div></article>
+<div id="logo">N　↑　　03.2 KM<br>雪谷　/　北侧山脊</div></section>
+<div id="error" hidden></div>
+<script>window.addEventListener('error', function(e){const q=document.getElementById('error');q.hidden=false;q.textContent='未能启动，请在 Safari 或 Chrome 里打开，检查是否开启图形加速。 '+String(e.message).slice(0,145)})</script>
+<script src="./sound.js"></script>
+<script src="./vendor/three.min.js"></script>
+<script src="./shield-input.js"></script>
+<script src="./shield-glass.js"></script>
+<script src="./shield-world.js"></script>
+<script src="./snow.js"></script>
+</body></html>

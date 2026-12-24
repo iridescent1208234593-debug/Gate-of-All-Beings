@@ -312,7 +312,7 @@ def route(host, path):
     if p == "/app/modules" or p.startswith("/app/modules/"):
         return StaticHandler, {"root": str(MODULES_DIR), "strip": "/app/modules"}
     # These independent playtests live in the main site's static tree.
-    for playtest in ("/playtest/shengsheng-shoot", "/playtest/dongdong-rescue"):
+    for playtest in ("/playtest/shengsheng-shoot", "/playtest/dongdong-rescue", "/playtest/snow-valley"):
         if p == playtest or p.startswith(playtest + "/"):
             return www.Handler, {}
     if p == "/ecology" or p.startswith("/ecology/"):
