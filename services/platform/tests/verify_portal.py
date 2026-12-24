@@ -314,7 +314,7 @@ def main():
                 expected = CODE_ROOT / "apps/www/playtest/snow-valley" / (name or "index.html")
                 ok = st == 200 and mime in types and bool(body) and expected.is_file() and body == expected.read_bytes()
                 if mime == "text/html":
-                    ok = ok and "<title>雪谷 · 隔绝 | Iridescently</title>".encode() in body and b"./snow.js" in body
+                    ok = ok and "<title>最终兵器 · 单兵突防 | Iridescently</title>".encode() in body and b"./snow.js" in body
                 total += 1
                 fails += int(not ok)
                 print("%s  %s%s -> %s %s" % ("PASS" if ok else "FAIL", root, snow + name, st, mime))

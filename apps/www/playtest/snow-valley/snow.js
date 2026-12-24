@@ -191,7 +191,7 @@ function setMenu(next){
  mode=next;const play=next==='play';input.enabled=play;$('menu').hidden=play;
  if(play)return;
  let paused=next==='pause',fail=next==='fail',win=next==='won';
- $('title').textContent=paused?'暂停':fail?'失去高度':win?'全区停火':'雪谷 · 隔绝';
+ $('title').textContent=paused?'暂停':fail?'失去高度':win?'全区停火':'最终兵器';
  $('story').textContent=paused?'本局进度已保留':fail?'按住隔绝，能挡住背后和上方的来袭。':win?'总指挥官已被控制，可返回场景继续探索。':'突破环形防区，进入地下指挥室。';
  $('start').textContent=paused||win?'继续飞行':fail?'再试一次':'开始突防';
  $('again').hidden=!paused&&!win;

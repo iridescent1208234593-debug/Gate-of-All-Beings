@@ -2,7 +2,7 @@
 <html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a2029"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>雪谷 · 隔绝 | Iridescently</title>
+<title>最终兵器 · 单兵突防 | Iridescently</title>
 <link rel="stylesheet" href="/shared/shared-ui/entry.css">
 <link rel="icon" href="./Jialin-Night.svg">
 <style>
@@ -12,7 +12,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #menu[hidden],#error[hidden]{display:none}article{position:relative;margin-block:auto;max-width:min(510px,93vw);padding:16px 0}
 .en,button small{font:600 10px/1.3 ui-monospace,monospace;letter-spacing:3px;color:#addfd7}
 h1{font-size:clamp(44px,10vmin,100px);line-height:1.05;letter-spacing:.08em;margin:.52em 0 .15em;font-weight:650}
-.en{letter-spacing:4px;color:#b6d4dd}.story{color:#f2f8fb;font-weight:500;margin:2em 0 .6em;font-size:clamp(15px,2.2vmin,19px)}
+.en{display:flex;align-items:center;gap:16px;letter-spacing:.29em;color:#b6d4dd}.en strong{color:#b1f3df;font:600 clamp(15px,2.55vmin,24px)/1.35 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.38em}.en strong:after{content:"";display:inline-block;vertical-align:middle;margin-left:12px;width:clamp(22px,4vw,62px);height:1px;background:currentColor;opacity:.63}.story{color:#f2f8fb;font-weight:500;margin:2em 0 .6em;font-size:clamp(15px,2.2vmin,19px)}
 #tips{max-width:33em;color:#bfd4de;line-height:1.9;font-size:13px}button{border:1px solid #c2dce047;color:inherit;background:#0b23366e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:inherit;letter-spacing:.08em;padding:13px 21px;margin:0;cursor:pointer;border-radius:4px;touch-action:manipulation}
 button:hover{border-color:#a4ece2}button#start{background:#acf3df;color:#092a32;border-color:transparent;font-weight:700;min-width:158px}button#start:after{content:" ↗";margin-left:18px}
 nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}#note{font-size:11px;color:#b8ced4;margin-top:14px;letter-spacing:.07em}
@@ -50,7 +50,7 @@ nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}#note{font-size:11px;co
 <canvas id="world"></canvas><canvas id="hud"></canvas><div id="controls" hidden></div>
 <section id="menu"><article>
 <div class="brand"><img id="mark" src="./Jialin-Night.svg" alt="佳霖">iridescently</div>
-<h1 id="title">雪谷 · 隔绝</h1><div class="en">SNOW VALLEY　/　FIELD</div>
+<h1 id="title">最终兵器</h1><div class="en"><strong>单兵突防</strong>SOLO BREACH</div>
 <div id="story" class="story">突破环形防区，进入地下指挥室。</div>
 <div id="tips">正在准备雪谷……</div>
 <nav><button id="start">开始突防</button><button id="close">指挥楼上空</button><button id="again" hidden>重新开始</button><button id="sound" aria-label="音效" aria-pressed="true" title="音效 · B"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M15.5 8.5q3 3.5 0 7M18 5q6 7 0 14"/><path class="cross" d="M16 9l6 6m0-6-6 6"/></svg><span>音效开</span></button></nav>
