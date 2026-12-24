@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a2029"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>最终兵器 · 单兵突防 | Iridescently</title>
+<link rel="stylesheet" href="/shared/shared-ui/entry.css">
+<link rel="icon" href="./Jialin-Night.svg">
+<style>
+*{box-sizing:border-box}html,body{position:fixed;inset:0;background:#152d3a;color:#f7fbfa;margin:0;font:14px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hud{pointer-events:none;z-index:2}#menu{position:absolute;inset:0;z-index:7;background:linear-gradient(90deg,#051721ee,#051721a6 32%,#0916221c 77%),linear-gradient(0deg,#071a27b3,transparent 46%);display:flex;align-items:center;padding: max(16px,env(safe-area-inset-top)) max(7.2vw,env(safe-area-inset-left));overflow:auto}
+#menu[hidden],#error[hidden]{display:none}article{position:relative;margin-block:auto;max-width:min(510px,93vw);padding:16px 0}
+.en,button small{font:600 10px/1.3 ui-monospace,monospace;letter-spacing:3px;color:#addfd7}
+h1{font-size:clamp(44px,10vmin,100px);line-height:1.05;letter-spacing:.08em;margin:.52em 0 .15em;font-weight:650}
+.en{display:flex;align-items:center;gap:16px;letter-spacing:.29em;color:#b6d4dd}.en strong{color:#b1f3df;font:600 clamp(15px,2.55vmin,24px)/1.35 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.38em}.en strong:after{content:"";display:inline-block;vertical-align:middle;margin-left:12px;width:clamp(22px,4vw,62px);height:1px;background:currentColor;opacity:.63}.story{color:#f2f8fb;font-weight:500;margin:2em 0 .6em;font-size:clamp(15px,2.2vmin,19px)}
+#tips{max-width:33em;color:#bfd4de;line-height:1.9;font-size:13px}button{border:1px solid #c2dce047;color:inherit;background:#0b23366e;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font:inherit;letter-spacing:.08em;padding:13px 21px;margin:0;cursor:pointer;border-radius:4px;touch-action:manipulation}
+button:hover{border-color:#a4ece2}button#start{background:#acf3df;color:#092a32;border-color:transparent;font-weight:700;min-width:158px}button#start:after{content:" ↗";margin-left:18px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}#note{font-size:11px;color:#b8ced4;margin-top:14px;letter-spacing:.07em}
+#logo{position:absolute;right:max(6vw,env(safe-area-inset-right));bottom:7%;text-align:right;font-size:11px;color:#cdedec;letter-spacing:2px}
+#error{position:fixed;inset:0;z-index:10;background:#112635;padding:10vh 10vw}
+@media(max-height:510px){article{padding:0}h1{font-size:44px;margin:12px 0 5px}.story{margin:13px 0 4px}nav{margin-top:14px}button{padding:10px 16px}#tips{font-size:12px}#note{margin-top:8px}#logo{display:none}}
+@media(max-width:610px){#logo{display:none}#menu{background:linear-gradient(90deg,#041925df,#0419257a)}button{padding:11px 14px}button#start{min-width:0}.brand{font-size:9px;letter-spacing:2px}}
+#mark{width:33px;height:33px;vertical-align:middle;margin-right:9px}
+.brand,#ident b{color:#fbfaf7;font:italic 700 20px/1.2 "Century Schoolbook",Georgia,serif;letter-spacing:-.035em}
+#menu{align-items:flex-start}
+#menu article{width:min(510px,100%)}
+.menu-tools{display:flex;align-items:center;gap:8px}
+.menu-tools .brand{margin-right:auto;white-space:nowrap}
+.menu-tools button{min-height:44px;min-width:44px;padding:8px 13px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;letter-spacing:.04em;border-color:#b3ede645}
+#sound[aria-pressed=false] .waves{display:none}
+#sound[aria-pressed=true] .cross{display:none}
+#ident{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:17px;background:radial-gradient(ellipse at 50% 46%,#153640,#071621 70%);animation:leave 2.9s both;overflow:hidden;cursor:pointer}
+#ident[hidden]{display:none}
+#ident svg{width:clamp(94px,24vmin,188px);overflow:visible}
+#ident b{font-size:clamp(24px,5.3vmin,44px);animation:sign .55s 1.04s both}
+#ident path{stroke-dasharray:1;animation:draw .59s .26s both cubic-bezier(.3,0,.12,1)}
+#ident circle{transform-box:fill-box;transform-origin:center;animation:land .66s var(--delay) cubic-bezier(.16,.77,.25,1) both}
+#ident circle:nth-of-type(1){--delay:.02s;--dx:-70px;--dy:-460px}
+#ident circle:nth-of-type(2){--delay:.22s;--dx:-470px;--dy:225px}
+#ident circle:nth-of-type(3){--delay:.38s;--dx:470px;--dy:225px}
+#ident circle:nth-of-type(4){--delay:.56s;--dx:435px;--dy:-320px}
+#ident:before,#ident:after{content:"";position:absolute;top:46%;left:50%;width:46vmin;aspect-ratio:1;border-radius:50%;border:1px solid #a0fbe1;box-shadow:inset 0 0 32px #7affe83b;animation:shock 1.42s .65s both}
+#ident:after{animation-delay:.98s;border-color:#fff4db55}
+@keyframes shock{from{opacity:0;transform:translate(-50%,-50%) scale(.48)}18%{opacity:.65}to{opacity:0;transform:translate(-50%,-50%) scale(2.36)}}
+@keyframes land{from{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.12)}43%{opacity:1}78%{transform:scale(1.06)}to{transform:scale(1)}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes sign{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes leave{0%,77%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#ident{animation-duration:1.4s}#ident *,#ident:before,#ident:after{animation:none!important}#ident:before,#ident:after{display:none}}
+#prefs{
+ --aqua:#acf3df;--rim:#bceae333;--pad:clamp(18px,4vmin,28px);
+ width:min(436px,100% - 32px);max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+ max-height:calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ padding:0;border:1px solid var(--rim);border-radius:12px;background:linear-gradient(155deg,#173846f7,#071c29f7 77%);
+ box-shadow:0 18px 65px #0006;color:#eff8f9;overflow:auto;overscroll-behavior:contain;color-scheme:dark;
+}
+#prefs::backdrop{background:#02121e99;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+#prefs form{padding:0 var(--pad)}
+#prefs header,#prefs footer,.pref-row,.pref-options{display:flex;align-items:center;justify-content:space-between}
+#prefs header{padding:12px 0;border-bottom:1px solid var(--rim)}
+#prefs h2{font-size:19px;line-height:1.35;font-weight:600;letter-spacing:.12em;margin:0}
+#prefs button{min-height:44px;background:none;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#prefs button:hover{color:var(--aqua)}
+#prefs .pref-close{width:44px;margin-right:-11px;padding:0;display:grid;place-items:center}
+.pref-grid{display:grid;gap:8px;padding:18px 0 6px}
+.pref-row{gap:12px;font-size:14px}
+.pref-row output{font:500 14px ui-monospace,monospace;color:var(--aqua);font-variant-numeric:tabular-nums}
+.pref-grid input{
+ display:block;margin:0;appearance:none;-webkit-appearance:none;width:100%;height:38px;cursor:pointer;
+ background:linear-gradient(90deg,var(--aqua) var(--fill),#bceae33d var(--fill)) center/100% 3px no-repeat;touch-action:pan-y;
+}
+.pref-grid input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:2px solid #e5fffa;border-radius:50%;background:var(--aqua);box-shadow:0 0 0 4px #78dcce1a}
+.pref-grid input::-moz-range-thumb{width:13px;height:13px;border:2px solid #e5fffa;border-radius:50%;background:var(--aqua)}
+#prefs fieldset{padding:0;margin:0;border:0;min-width:0}
+#prefs legend{padding:0;margin-bottom:8px}
+.pref-options{gap:4px}
+.pref-options label{flex:1;position:relative}
+.pref-options input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pref-options span{display:grid;place-items:center;border:1px solid var(--rim);border-radius:5px;min-height:44px;font-size:13px;color:#c6dce0}
+.pref-options input:checked+span{background:#a2ffe51a;color:var(--aqua);border-color:#acf3dfaa;font-weight:650}
+.pref-options input:focus-visible+span,#prefs input[type=range]:focus-visible,#prefs button:focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
+#prefs footer{border-top:1px solid var(--rim);margin-top:20px;padding:14px 0}
+#prefs .pref-reset{color:#c2d9df;padding:6px 0;letter-spacing:.04em}
+#prefs .pref-done{background:var(--aqua);color:#092a32;font-weight:650;padding:7px 34px}
+@media(prefers-reduced-motion:no-preference){
+ #prefs[open]{animation:pref-in .16s ease-out}
+ @keyframes pref-in{from{opacity:0;transform:translateY(6px)}}
+}
+@media(max-height:610px){
+ #prefs header{padding:3px 0}.pref-grid{gap:3px;padding:10px 0 3px}.pref-grid input{height:34px}
+ #prefs footer{margin-top:12px;padding:7px 0}
+}
+@media(min-width:520px) and (max-height:530px){
+ #prefs{width:580px}.pref-grid{grid-template-columns:1fr 1fr;column-gap:32px}
+}
+@media(max-height:365px){
+ #prefs{max-height:calc(100% - 10px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ #prefs header{padding:0}.pref-grid{padding:5px 0;row-gap:0}.pref-grid input{height:30px}
+ #prefs legend{margin:0}#prefs footer{margin-top:6px;padding:4px 0}
+}
+@media(max-width:620px){nav{gap:8px}#sound span{display:none}.menu-tools button{padding:8px 10px}}
+@media(max-width:350px){.menu-tools{gap:5px}.menu-tools button{padding:6px}#mark{width:26px;height:26px;margin-right:6px}.menu-tools .brand{font-size:17px}}
+@media(max-height:410px){#mark{width:26px;height:26px}.brand{font-size:18px}#note{margin-top:5px}nav{margin-top:10px}}
+</style></head><body>
+<div id="ident" title="跳过片头" role="img" aria-label="佳霖 iridescently"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>佳霖</title><path pathLength="1" d="M256 129 V243 Q256 293 212.7 318 L113.972 375" stroke="#FBFAF7" stroke-width="128" fill="none" stroke-linejoin="round"/><circle cx="256" cy="129" r="90" fill="#2357F6"/><circle cx="113.9718" cy="375" r="90" fill="#FFB909"/><circle cx="398.028" cy="375" r="90" fill="#06BB89"/><circle cx="398.028" cy="211" r="54" fill="#FF4729"/></svg><b>iridescently</b></div>
+<canvas id="world"></canvas><canvas id="hud"></canvas><div id="controls" hidden></div>
+<section id="menu"><article>
+<div class="menu-tools">
+<div class="brand"><img id="mark" src="./Jialin-Night.svg" alt="佳霖">iridescently</div>
+<button id="settings" type="button" aria-haspopup="dialog" aria-controls="prefs"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>设置</button>
+<button id="sound" aria-label="音效" aria-pressed="true" title="音效 · B"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M15.5 8.5q3 3.5 0 7M18 5q6 7 0 14"/><path class="cross" d="M16 9l6 6m0-6-6 6"/></svg><span>音效开</span></button>
+</div>
+<h1 id="title">最终兵器</h1><div class="en"><strong>单兵突防</strong>SOLO BREACH</div>
+<div id="story" class="story">突破环形防区，进入地下指挥室。</div>
+<div id="tips">正在准备雪谷……</div>
+<nav><button id="start">开始突防</button><button id="close">指挥楼上空</button><button id="again" hidden>重新开始</button></nav>
+<div id="note">浏览器轻量版　·　横屏游玩</div></article>
+<div id="logo">N　↑　　03.2 KM<br>雪谷　/　北侧山脊</div></section>
+<dialog id="prefs" aria-labelledby="prefs-title">
+<form method="dialog">
+  <header>
+    <h2 id="prefs-title">设置</h2>
+    <button class="pref-close" aria-label="关闭设置" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  </header>
+  <div class="pref-grid">
+    <div>
+      <div class="pref-row"><label for="pref-mouse">鼠标灵敏度</label><output for="pref-mouse"></output></div>
+      <input type="range" id="pref-mouse" name="mouse" min="0.1" max="3" step="0.05">
+    </div>
+    <div>
+      <div class="pref-row"><label for="pref-touch">触摸灵敏度</label><output for="pref-touch"></output></div>
+      <input type="range" id="pref-touch" name="touch" min="0.1" max="3" step="0.05">
+    </div>
+    <div>
+      <div class="pref-row"><label for="pref-hit">受击提示</label><output for="pref-hit"></output></div>
+      <input type="range" id="pref-hit" name="hit" min="0" max="1" step="0.05">
+    </div>
+    <div>
+      <div class="pref-row"><label for="pref-shake">镜头晃动</label><output for="pref-shake"></output></div>
+      <input type="range" id="pref-shake" name="shake" min="0" max="1" step="0.05">
+    </div>
+  </div>
+  <fieldset>
+    <legend>敌方射击间隔</legend>
+    <div class="pref-options">
+      <label><input type="radio" name="interval" value="1.5"><span>舒缓 ×1.5</span></label>
+      <label><input type="radio" name="interval" value="1"><span>标准 ×1.0</span></label>
+      <label><input type="radio" name="interval" value="0.8"><span>紧迫 ×0.8</span></label>
+    </div>
+  </fieldset>
+  <footer>
+    <button class="pref-reset" type="button">恢复默认</button>
+    <button class="pref-done">完成</button>
+  </footer>
+</form>
+</dialog>
+<div id="error" hidden></div>
+<script>window.addEventListener('error', function(e){const q=document.getElementById('error');q.hidden=false;q.textContent='未能启动，请在 Safari 或 Chrome 里打开，检查是否开启图形加速。 '+String(e.message).slice(0,145)})</script>
+<script src="./sound.js"></script>
+<script src="./vendor/three.min.js"></script>
+<script src="./shield-input.js"></script>
+<script src="./shield-glass.js"></script>
+<script src="./shield-world.js"></script>
+<script src="./snow.js"></script>
+</body></html>

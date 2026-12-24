@@ -16,6 +16,7 @@
     { "key": "aeon", "group": "游戏", "name": "AEON", "desc": "神经演化文明模拟", "url": "/app/modules/aeon/", "icon": "🧠", "embed": false },
     { "key": "world-map", "group": "游戏", "name": "罗小黑世界地图", "desc": "环形世界地图 · 地点档案与自由探索", "url": "/app/modules/world-map/", "icon": "🗺️", "embed": false },
     { "key": "shengsheng-shoot", "group": "游戏", "name": "省省海滩射击试玩", "desc": "省省角色小游戏 · 海滩像素射击", "url": "/playtest/shengsheng-shoot/", "icon": "🎯" },
-    { "key": "dongdong-rescue", "group": "游戏", "name": "冬冬拯救行动", "desc": "读球波、瞬移补坑，救出冬冬后反向突围。", "url": "/playtest/dongdong-rescue/", "embed": false, "leaderboard": false }
+    { "key": "dongdong-rescue", "group": "游戏", "name": "冬冬拯救行动", "desc": "读球波、瞬移补坑，救出冬冬后反向突围。", "url": "/playtest/dongdong-rescue/", "embed": false, "leaderboard": false },
+    { "key": "snow-valley", "group": "游戏", "name": "最终兵器 · 单兵突防", "desc": "飞越雪谷，隔绝来袭火力，突入基地控制总指挥官。", "url": "/playtest/snow-valley/", "embed": false, "leaderboard": false }
   ]
 }

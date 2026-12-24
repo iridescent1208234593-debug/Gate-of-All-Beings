@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600">
+<title>最终兵器 · 单兵突防</title>
+<defs>
+  <linearGradient id="air" x2="0" y2="1">
+    <stop stop-color="#183554"/><stop offset=".43" stop-color="#89b9cf"/><stop offset=".67" stop-color="#f8e7cc"/><stop offset="1" stop-color="#95a2a8"/>
+  </linearGradient>
+  <radialGradient id="sun"><stop stop-color="#fffdf3"/><stop offset=".14" stop-color="#ffedc3" stop-opacity=".9"/><stop offset="1" stop-color="#ffdba3" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glass" cx=".47" cy=".48" r=".54"><stop stop-color="#0f4961" stop-opacity=".02"/><stop offset=".76" stop-color="#30cfdf" stop-opacity=".08"/><stop offset=".93" stop-color="#68f0f4" stop-opacity=".39"/><stop offset="1" stop-color="#ebfff5"/></radialGradient>
+  <linearGradient id="snow" x2=".25" y2=".94"><stop stop-color="#d1e4eb"/><stop offset=".3" stop-color="#8dacbe"/><stop offset="1" stop-color="#24465e"/></linearGradient>
+  <linearGradient id="beam"><stop stop-color="#ff5423" stop-opacity=".12"/><stop offset=".7" stop-color="#ff983d"/><stop offset="1" stop-color="#ffe8a0"/></linearGradient>
+  <path id="spar" d="M-10 0h20M0-10v20" stroke="#fff4cc" stroke-width="2"/>
+  <g id="tower">
+    <path fill="#162c40" d="M0 0v-58h8v-11h21v11h10V0zM6-70l8-5V-93h3v17l12 5z"/>
+    <path fill="#90acba" d="M0 0v-58h9V0zM0-58l7-3h28l4 3z"/>
+    <path stroke="#ffaf62" stroke-width="3" stroke-dasharray="5 3" d="M11-49h25"/>
+  </g>
+</defs>
+<path fill="url(#air)" d="M0 0h1200v600H0z"/>
+<circle cx="847" cy="255" r="312" fill="url(#sun)"/><circle cx="847" cy="255" r="36" fill="#fffbda"/>
+<path fill="#f7fafc" opacity=".26" d="M180 120l310-22 128 7-59 6 82 2zM513 202l211-26 122 7 248-12-149 20-71 1zM688 237l360-20-239 25z"/>
+<path fill="#7997ab" d="M0 318l112-122 76 75 112-42 102 53 144-68 91 58 69-52 51 37 41 38 58-13 121-77 103 5 120-106v296H0z"/>
+<path fill="#e7eff2" d="M271 248l29-19 102 53-76-17-13-12-50 31 24-34zM492 240l54-26 91 58-91-28-62 26 39-30zM634 274l72-54 75 63-69-35-14 19-7-15zM846 289l131-84 86 4-53 13-21 23-31-14 10 17z"/>
+<path fill="#395972" d="M0 60l82 56 59 15 135 116 42 8 88 77 112 73H0zM1200 115l-128 107-83 24-161 139 372 10z"/>
+<path fill="url(#snow)" d="M0 60l82 56 59 15 135 116 42 8 88 77-109-60-26 9-113-92 41 54L0 116zM1200 115l-128 107-83 24-161 139 153-96-9 23 81-49 53-48-22 36z"/>
+<path fill="url(#snow)" d="M0 373l336-36 306 44 259-37 299 13v243H0z"/>
+<path fill="#cee3ec" d="M0 491l631-98 223 11-476 47 122 2-340 93zM631 537l208-122 346 87-333-70z"/>
+<g fill="#25445c"><path d="M663 403v-26h53v-24h64v-19h31v46h130v22zM900 439v-56h116v-33h184v89z"/>
+<path fill="#edeeee" d="M716 353l12-6h49l3 6zM900 383l19-8h90l7 8zM1016 350l25-12h159v12z"/>
+<path stroke="#ffbd70" stroke-width="5" stroke-dasharray="8 8" d="M734 365h37m147 33h88m34-36h125"/>
+<use href="#tower" transform="translate(815 403)"/><use href="#tower" transform="translate(684 412) scale(.6)"/><use href="#tower" transform="translate(1078 454) scale(1.48)"/></g>
+<path fill="#152c40" d="M0 313l74 44 129 54 172 115 340 74H0zM1200 395l-113 41-147 61-93 103h353z"/>
+<path fill="#61859f" d="M0 313l74 44 129 54 172 115-130-59-81-27-33-36-131-58zM1200 395l-260 102-93 103 169-118 63 29-10-46z"/>
+<circle cx="459" cy="326" r="176" fill="url(#glass)" stroke="#c5fff3" stroke-width="3"/>
+<g fill="none" stroke="#bbfffa"><circle cx="459" cy="326" r="183" opacity=".35"/><path d="M294 264q167 121 336 105M380 168q2 209 213 273" opacity=".52"/>
+<g transform="rotate(-38 595 215)"><ellipse cx="595" cy="215" rx="31" ry="65"/><ellipse cx="595" cy="215" rx="46" ry="91" opacity=".68"/><ellipse cx="595" cy="215" rx="61" ry="121" opacity=".34"/></g></g>
+<path fill="url(#beam)" d="M35 512L371 344l-9 14zM230 511l151-156 12 3zM706 108L1200 6 610 226l-26-16z" opacity=".2"/>
+<path stroke="#ff9a43" fill="none" stroke-width="4" d="M1100 353Q884 80 595 215M970 372L638 309M809 380l-168-29M1200 44L595 215M32 96l266 158"/>
+<path stroke="#fff4c5" fill="none" stroke-width="2" d="M1100 353Q884 80 595 215M1200 44L595 215M678 258l107-23M1200 65L664 200"/>
+<circle cx="595" cy="215" r="97" fill="url(#sun)"/><use href="#spar" transform="translate(595 215) rotate(18) scale(6 1.5)"/><use href="#spar" transform="translate(636 309) rotate(-21) scale(2)"/>
+<path fill="#0d273c" d="M352 328l96-10 30-42-2 39 57-2 22 8-69 12-29 59-9-52-96 3 18-8z"/>
+<path fill="#e0f1f1" d="M352 328l96-10 30-42-21 49 76-12 22 8-107 11z"/>
+<path stroke="#ffba65" stroke-width="8" d="M356 335h34"/>
+<g transform="translate(112 405) scale(.16)">
+<path d="M256 129 V243 Q256 293 212.7 318 L113.972 375" stroke="#FBFAF7" stroke-width="128" fill="none" stroke-linejoin="round"/><circle cx="256" cy="129" r="90" fill="#2357F6"/><circle cx="113.9718" cy="375" r="90" fill="#FFB909"/><circle cx="398.028" cy="375" r="90" fill="#06BB89"/><circle cx="398.028" cy="211" r="54" fill="#FF4729"/>
+</g></svg>

@@ -20,7 +20,8 @@
 /* Rows open the hovered door wide; its siblings make room. */
 .mode-hall__row { display: flex; gap: 14px; height: 330px; margin-bottom: 14px; }
 .mode-hall__row--feature { height: 400px; }
-.mode-hall__row--compact { height: 280px; }
+.mode-hall__row--compact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; }
+.mode-hall__row--compact .game-card { height: 280px; }
 
 .game-card { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; isolation: isolate; display: block; padding: 0; border: 1px solid #5f6d5466; border-radius: 18px; background: #1c2f29; color: var(--hall-ink)!important; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: flex-grow 560ms var(--hall-ease), box-shadow 300ms ease, border-color 300ms ease; }
 .mode-hall__row:has(.is-active) .game-card { flex-grow: .78; }
@@ -77,6 +78,27 @@
 .mode-hall__row--feature .game-card__body strong { font-size: clamp(26px, 2.6vw, 36px); }
 .mode-hall__row--compact .game-card__body { padding: 16px 18px; }
 .mode-hall__row--compact .game-card__body strong { font-size: clamp(19px, 1.7vw, 25px); }
+
+/* Keep the panoramic cover and its caption together at the end of the gallery. */
+.game-card--snow-valley .game-card__shots img { object-position: center; }
+.site-layout .mode-hall__row--compact .game-card--snow-valley .game-card__shots {
+  position: relative; grid-area: 1 / 1; overflow: hidden; z-index: 0;
+}
+@media (max-width: 600px) {
+  .site-layout .game-card--snow-valley .game-card__shots { min-height: clamp(138px, 42vw, 226px); }
+}
+@media (min-width: 601px) {
+  .site-layout .mode-hall .mode-hall__row.mode-hall__row--compact .game-card--snow-valley {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1.45fr) minmax(290px, 1fr);
+    grid-template-rows: minmax(clamp(235px, 22vw, 370px), auto);
+  }
+  .site-layout .mode-hall .mode-hall__row.mode-hall__row--compact .game-card--snow-valley .game-card__body {
+    grid-area: 1 / 2; align-self: stretch; align-content: center; padding: clamp(16px, 2vw, 32px);
+  }
+  .game-card--snow-valley .game-card__more { max-height: none; opacity: 1; transform: none; }
+  .game-card--snow-valley .game-card__desc { display: block; }
+}
 
 .mode-hall :where(button,a):focus-visible { outline: 3px solid #c4943f; outline-offset: 4px; }
 
