@@ -1,3 +1,80 @@
+// Keep a stable object so the live camera and HUD see changes, including a reset.
+window.SnowPrefs = (() => {
+  'use strict';
+  const storageKey = 'snow-valley.preferences.v1';
+  const panel = document.getElementById('prefs');
+  const settings = document.getElementById('settings');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const defaults = () => ({ mouse: 1, touch: 1, hit: 0.8, shake: reduced.matches ? 0 : 0.35, interval: 1 });
+  const prefs = {
+    ...defaults(),
+    get open() { return !!panel?.open; },
+    reset() {
+      Object.assign(prefs, defaults());
+      custom = {};
+      try { localStorage.removeItem(storageKey); } catch { /* Private session. */ }
+      render();
+    }
+  };
+  let custom = {};
+  const sliders = panel?.querySelectorAll('input[type=range]') || [];
+  const options = panel?.querySelectorAll('input[name=interval]') || [];
+  function render() {
+    for (const input of sliders) {
+      const value = prefs[input.name];
+      const label = input.max === '3' ? value.toFixed(2) + '×' : value ? Math.round(value * 100) + '%' : '关闭';
+      input.value = String(value);
+      input.style.setProperty('--fill', (value - input.min) / (input.max - input.min) * 100 + '%');
+      input.setAttribute('aria-valuetext', label);
+      input.parentElement.querySelector('output').textContent = label;
+    }
+    for (const radio of options) radio.checked = Number(radio.value) === prefs.interval;
+  }
+  if (panel && settings) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+      for (const input of sliders) {
+        const value = saved?.[input.name];
+        if (Number.isFinite(value) && value >= Number(input.min) && value <= Number(input.max)) {
+          input.value = String(value);
+          custom[input.name] = prefs[input.name] = input.valueAsNumber;
+        }
+      }
+      if ([1.5, 1, 0.8].includes(saved?.interval)) custom.interval = prefs.interval = saved.interval;
+    } catch { /* Use defaults when storage is unavailable or corrupt. */ }
+    render();
+    reduced.addEventListener?.('change', () => {
+      if (custom.shake === undefined) { prefs.shake = defaults().shake; render(); }
+    });
+    panel.addEventListener('input', event => {
+      const input = event.target;
+      if (!input.matches('input[type=range], input[name=interval]')) return;
+      custom[input.name] = prefs[input.name] = Number(input.value);
+      render();
+      try { localStorage.setItem(storageKey, JSON.stringify(custom)); } catch { /* Session only. */ }
+    });
+    settings.addEventListener('click', () => {
+      panel.showModal();
+      panel.scrollTop = 0;
+    });
+    panel.querySelector('.pref-reset').addEventListener('click', prefs.reset);
+    panel.addEventListener('click', event => {
+      if (event.target !== panel) return;
+      const bounds = panel.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) panel.close();
+    });
+    // A single Escape must never both close the dialog and resume a paused flight.
+    window.addEventListener('keydown', event => {
+      if (!panel.open || event.key !== 'Escape') return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      if (!event.repeat) panel.close();
+    }, true);
+  }
+  return prefs;
+})();
+
 // Snow Valley • one input state for the browser renderer and touch overlay.
 window.SnowInput = function SnowInput(canvas, root) {
   'use strict';
@@ -153,7 +230,9 @@ window.SnowInput = function SnowInput(canvas, root) {
     update();
   }
   function aim(dx,dy,isTouch) {
-    const gain = isTouch ? Math.PI / Math.max(285,Math.min(innerWidth,innerHeight)) : .0034;
+    const gain = isTouch
+      ? window.SnowPrefs.touch * Math.PI / Math.max(285,Math.min(innerWidth,innerHeight))
+      : window.SnowPrefs.mouse * .0034;
     controls.yaw += dx*gain;
     controls.pitch -= dy*gain;
   }

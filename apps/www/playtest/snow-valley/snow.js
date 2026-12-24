@@ -38,7 +38,7 @@ const structure=(x,y,z,w,d,h,color,rot=0,solid=false,shape=0)=>{
  forms.push(b);return b;
 };
 const tube=(x,y,z,diam,h,c)=>structure(x,y,z,diam,diam,h,c,0,false,1);
-const site=(x,y,z,type)=>sites.push({at:V(x,y,z+.7),type,parts:[],off:false,cool:rand()*2,charge:0,lit:0,focus:V(),index:sites.length});
+const site=(x,y,z,type)=>sites.push({at:V(x,y,z+.7),type,parts:[],off:false,feed:null,charge:0,lit:0,focus:V(),index:sites.length});
 snowWorld({box:structure,tube,site});
 function stairs(x,y,z,w,d,h,c){return structure(x,y,z,w,d,h,c,0,true)}
 // Perimeter snow is broken up into a central cuttable plug and a continuous rim.
@@ -108,7 +108,11 @@ for(const s of sites){
   add(0,0,8.95,4.4,4.4,1.25,big?0xe8a455:0x4cabb9,true);
  }else if(rocket){
   add(0,0,2,8,7,2.6,0x49584f);
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)add(2*i,1.8*j,5.6,1.5,1.5,5.1,0x4a5556,true);
+  s.caps=[];
+  for(let i=-1;i<=1;i++)for(const j of [-1,1]){
+   add(2*i,1.15*j,5.6,1.5,1.5,5.1,0x4a5556,true);
+   s.caps.push(add(2*i,1.15*j,8.2,1.32,1.32,.17,0xb5b69d,true));
+  }
  }else{
   add(0,0,2.1,6,5.4,3.16,0x354951);
   for(let i of [-1,1])add(-4.4,i*1.44,3.6,8,.64,.72,0x21303d);
@@ -151,12 +155,101 @@ function setGone(b,on){
  b.gone=on;b.mesh.setMatrixAt(b.id,on?dropMatrix:b.home);b.mesh.instanceMatrix.needsUpdate=true;
  if(b.children)for(const q of b.children)setGone(q,on);
 }
-let W=0,H=0,DPR=1,mode='title',t=0,angle=0,pitch=-.057,third=false,showMap=false,open=0,health=100,stun=0,
+let W=0,H=0,DPR=1,mode='title',t=0,angle=0,pitch=-.057,third=false,showMap=false,open=0,health=100,
  dive=0,dash=0,beat=0,fault=0,won=false,lastGrab=false,risk=0,loss=0,wasShield=false,blocked=0,broken=0,cut=0,friend=0,tip='',tipEnd=0,origin='far',timeout=0;
 const dashDir=V(),target=V(),ray=new T.Ray(),contact=V(),tmp=V(),camGoal=V(),up=V(0,0,1);
 const labels={gun:'机枪',shell:'火炮',missile:'导弹',nova:'重冲击',beam:'重激光'};
 const radar={gun:530,shell:1120,missile:2170,beam:1180,nova:895};
-const rates={gun:.44,shell:2.45,missile:5.9,beam:8.5,nova:15.3};
+// Published cyclic rates and ready loads inform the first three rows.
+// The pauses, reserve loads, acquisition and reload times are gameplay values.
+// FN M2HB (100-round belt), Bofors 40 Mk4 (100 ready), NASAMS MML (6).
+const weapons={
+ gun:    {capacity:100,reserve:100,burst:6,step:60/600,pause:5.5,load:8,lock:.55},
+ shell:  {capacity:100,reserve:100,burst:4,step:60/300,pause:4.4,load:14,lock:.95},
+ missile:{capacity:6,reserve:0,burst:2,step:1.2,pause:9,load:0,lock:1.5},
+ beam:   {capacity:3,reserve:3,burst:1,step:0,pause:8,load:19,lock:1.4},
+ nova:   {capacity:2,reserve:0,burst:1,step:0,pause:16,load:0,lock:2.2}
+};
+function freshFeed(type){
+ const spec=weapons[type];
+ return {rounds:spec.capacity,reserve:spec.reserve,reload:0,wait:0,left:0,spent:false,shots:0,
+         tracking:false,acquire:spec.lock*(.85+rand()*.45)};
+}
+// Timers advance even outside the player's view. Entering range never refills a magazine.
+function updateFeed(s,dt,inRange){
+ const f=s.feed,spec=weapons[s.type];
+ if(f.reload>0){
+  f.reload=Math.max(0,f.reload-dt);
+  if(!f.reload){
+   const n=Math.min(spec.capacity,f.reserve);
+   f.rounds=n;f.reserve-=n;
+  }
+ }
+ // Carry at most one frame of overshoot across a shot. No banked volleys after a stall.
+ f.wait=Math.max(-dt,f.wait-dt);
+ if(!inRange){
+  if(f.tracking){
+   if(f.left)f.wait=Math.max(f.wait,spec.pause*window.SnowPrefs.interval);
+   f.left=0;f.tracking=false;
+   s.charge=s.lit=0;
+  }
+  return false;
+ }
+ if(!f.tracking){
+  f.tracking=true;f.wait=Math.max(f.wait,f.acquire);
+ }
+ return !f.spent||s.lit>0;
+}
+function consume(s){
+ const f=s.feed,spec=weapons[s.type];
+ if(!f.left)f.left=spec.burst;
+ f.left--;f.rounds--;f.shots++;
+ if(!f.rounds){
+  f.left=0;
+  if(f.reserve)f.reload=spec.load;
+  else f.spent=true;
+ }
+ const delay=f.left?spec.step:spec.pause*window.SnowPrefs.interval;
+ f.wait=s.type==='beam'||s.type==='nova'?delay:f.wait+delay;
+ if(s.type==='missile')setGone(s.caps[f.shots-1],true);
+}
+const impacts=[];
+function unshieldedHit(dir,scale){
+ const at=dir.clone().normalize();
+ const power=clamp(scale/10,.22,1);
+ if(impacts.length>=7)impacts.shift();
+ impacts.push({at,power,time:t});
+}
+// A damped camera-only impulse. Neither aim nor the simulated trajectory is perturbed.
+function kick(){
+ if(!window.SnowPrefs.shake||input.shield||mode!=='play')return;
+ let tilt=0,roll=0;
+ for(const h of impacts){
+  const age=t-h.time,amp=Math.exp(-age*13)*h.power;
+  tilt+=amp*Math.cos(age*37);
+  roll+=amp*h.at.dot(side)*Math.cos(age*31);
+ }
+ const gain=.034*window.SnowPrefs.shake;
+ camera.rotateX(clamp(tilt,-1,1)*gain);
+ camera.rotateZ(-clamp(roll,-1,1)*gain*.76);
+}
+function hitMarkers(x,y){
+ if(!window.SnowPrefs.hit||input.shield||!impacts.length)return;
+ ctx.save();ctx.translate(x,y);
+ const radius=clamp(Math.min(W,H)*.19,44,138);
+ for(const h of impacts){
+  const fade=1-(t-h.time)/.66;
+  if(fade<=0)continue;
+  const turn=Math.atan2(h.at.dot(side),h.at.x*Math.cos(angle)+h.at.z*Math.sin(angle))-pi/2;
+  ctx.globalAlpha=window.SnowPrefs.hit*fade;
+  ctx.beginPath();ctx.arc(0,0,radius,turn-.24,turn+.24);
+  ctx.strokeStyle='#542d26';ctx.lineWidth=6;ctx.stroke();
+  ctx.strokeStyle=h.power>.6?'#ff7747':'#ffb064';ctx.lineWidth=2+1.9*h.power;ctx.stroke();
+  const a=Math.cos(turn),b=Math.sin(turn);
+  stroke(a*(radius-6),b*(radius-6),a*(radius-11),b*(radius-11),'#fff3da',2);
+ }
+ ctx.restore();
+}
 const pulse=new T.Mesh(new T.SphereGeometry(1,32,22),new T.ShaderMaterial({
  uniforms:{alpha:{value:.4},hue:{value:new T.Color(0x7ef5e6)}},depthWrite:false,transparent:true,side:T.DoubleSide,
  vertexShader:`varying float edge;void main(){vec4 pt=modelViewMatrix*vec4(position,1.);edge=1.-abs(dot(normalize(normalMatrix*normal),normalize(pt.xyz)));gl_Position=projectionMatrix*pt;}`,
@@ -200,17 +293,21 @@ function setMenu(next){
 }
 function start(where){
  origin=where;t=0;angle=0;third=false;showMap=won=lastGrab=wasShield=false;health=100;
- risk=loss=stun=blocked=broken=friend=cut=beat=open=dive=dash=fault=timeout=0;
- shots.length=puffs.length=hits.length=held.length=0;velocity.set(0,0,0);
+ risk=loss=blocked=broken=friend=cut=beat=open=dive=dash=fault=timeout=0;
+ shots.length=puffs.length=hits.length=impacts.length=held.length=0;velocity.set(0,0,0);
  for(const b of forms)if(b.gone)setGone(b,false);
- for(const s of sites){s.off=false;s.cool=.8+rand()*1.8;s.charge=s.lit=0;s.hp=1;}
+ for(const s of sites){
+  s.off=false;s.feed=freshFeed(s.type);s.charge=s.lit=0;s.hp=1;
+  // Direct entry begins amidst many overlapping emplacements. Stagger only the first alert.
+  if(where==='hq')s.feed.wait=2.6+s.feed.acquire+((s.index*37)%61)*.065;
+ }
  if(where==='hq'){p.copy(V(-4,0,66));pitch=-1.51;notice('瞄准脚下，连续吞噬并下降',6)}
  else{p.copy(V(-3190,0,132));pitch=-.051;notice(touch?'按住隔绝迎击，外推摇杆加速':'左键隔绝　·　Shift + W 向中枢突防',6)}
  position();setMenu('play');
 }
 $('start').onclick=()=>{if(mode==='pause'||mode==='won')setMenu('play');else start(mode==='fail'?origin:'far')};
 $('again').onclick=()=>start('far');$('close').onclick=()=>start('hq');
-window.addEventListener('keydown',e=>{if(mode==='pause'&&e.code==='Escape'&&!e.repeat){e.preventDefault();setMenu('play')}});
+window.addEventListener('keydown',e=>{if(mode==='pause'&&!window.SnowPrefs.open&&e.code==='Escape'&&!e.repeat){e.preventDefault();setMenu('play')}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')setMenu('pause')});
 setMenu('title');
 function nearest(a,dir,span,ignore=null){
@@ -294,7 +391,7 @@ function absorb(dir,power){
 }
 function damage(scale,dir){
  if(input.shield){absorb(dir,scale>9?1:.43);return}
- snowSound.play('snap',.8);health=Math.max(0,health-scale);stun=.26;timeout=2.1;
+ unshieldedHit(dir,scale);snowSound.play('snap',.8);health=Math.max(0,health-scale);timeout=2.1;
  if(health<=0&&mode==='play'&&!won)setMenu('fail');
 }
 function launch(s){
@@ -323,13 +420,14 @@ function battle(dt){
  for(const s of sites){
   if(s.off)continue;
   const kind=s.type,d=s.fire.distanceTo(p);
-  s.cool-=dt;
-  if(underground||d>radar[kind]||kind==='nova'&&range>850){s.lit=s.charge=0;continue}
+  const inRange=!underground&&d<=radar[kind]&&(kind!=='nova'||range<=850);
+  if(!updateFeed(s,dt,inRange))continue;
+  const f=s.feed;
   if(s.charge>0||s.lit>0){
    s.focus.lerp(p,1-Math.exp(-dt*12));
    if(s.charge>0){
     s.charge-=dt;
-    if(s.charge<=0){if(kind==='beam'){s.lit=1.65;effect('beam',s.fire,1.2)}else launch(s)}
+    if(s.charge<=0){consume(s);if(kind==='beam'){s.lit=1.65;s.cooldownHit=t;effect('beam',s.fire,1.2)}else launch(s)}
    }else{
     s.lit-=dt;
     const dir=s.focus.clone().sub(s.fire).normalize(),stop=nearest(s.fire,dir,d-1,s.base);
@@ -340,15 +438,17 @@ function battle(dt){
     let reach=intercept?Math.max(0,facing-Math.sqrt(41.5**2-miss**2)):d;
     const wall=stop.b&&stop.d<reach;if(wall)reach=stop.d;
     s.end=s.fire.clone().addScaledVector(dir,reach);
-    if(!wall&&s.cooldownHit<=t&&(miss<3.4||intercept)){damage(4,s.fire.clone().sub(p));s.cooldownHit=t+.18}
+    if(s.cooldownHit<=t){
+     s.cooldownHit+=.18;
+     if(!wall&&(miss<3.4||intercept))damage(4,s.fire.clone().sub(p));
+    }
    }
-  }else if(s.cool<=0&&shots.length<170){
+  }else if(f.wait<=0&&!f.reload&&f.rounds>0&&shots.length<170){
    const dir=p.clone().sub(s.fire).normalize();
-   if(nearest(s.fire,dir,d-.4,s.base).b){s.cool=.64;continue}
-   s.cool=rates[kind]*(.85+.38*rand());
+   if(nearest(s.fire,dir,d-.4,s.base).b){f.wait=.64;f.left=0;continue}
    if(kind==='beam'||kind==='nova'){
-    effect('rise',s.fire,.85);s.charge=kind==='beam'?2.35:3.1;s.focus.copy(p);s.end=p.clone();s.cooldownHit=t;
-   }else launch(s);
+    effect('rise',s.fire,.85);s.charge=kind==='beam'?2.35:3.1;s.focus.copy(p);s.end=p.clone();
+   }else{consume(s);launch(s)}
   }
  }
  for(let i=shots.length-1;i>=0;i--){
@@ -375,7 +475,7 @@ function battle(dt){
   else if(catchable&&input.gather){held.push(q.s);snowSound.play('catch',.58)}
   else if(kind==='nova'){
    risk=1.65;blast(q.at,37,2);notice('超武冲击　按住隔绝或突进',1.65)
-  }else{damage(kind==='gun'?1.8:kind==='missile'?10:5,src);blast(q.at,kind==='gun'?1:3)}
+  }else{damage(kind==='gun'?1.15:kind==='missile'?10:3.8,src);blast(q.at,kind==='gun'?1:3)}
   shots.splice(i,1);
  }
  if(risk>0){
@@ -398,6 +498,7 @@ function drawScene(now){
    camera.position.addScaledVector(wish,Math.max(0,d-.45));
   }
   camera.lookAt(camGoal.copy(p).addScaledVector(aim,120));
+  kick();
  }
  camera.updateMatrixWorld();sky.position.copy(camera.position);
  sky.visible=!low;scene.background=low?darkBg:fog.color;
@@ -490,20 +591,24 @@ function chart(){
   ctx.fillStyle='#405765';ctx.fillRect(px(b.at.x-b.size.x/2),py(b.at.z-b.size.z/2),Math.max(1,b.size.x*r/4960),Math.max(1,b.size.z*h/2890))
  }
  for(const q of sites)if(!q.off){
-  const hot=!won&&q.fire.distanceTo(p)<radar[q.type]&&p.y>=0;
-  const a=px(q.at.x),b=py(q.at.z);ctx.fillStyle=q.charge>0||q.lit>0?'#fc7356':hot?gold:'#7899a2';ctx.fillRect(a-1.8,b-1.8,3.6,3.6);
+  const hot=!won&&q.feed.tracking;
+  const a=px(q.at.x),b=py(q.at.z);
+  if(!won&&q.lit<=0&&q.feed.spent){ring(a,b,2.1,'#91a3ab',1);continue}
+  if(!won&&q.lit<=0&&q.feed.reload>0){ring(a,b,3,'#76c6ff',1.7);continue}
+  ctx.fillStyle=q.charge>0||q.lit>0?'#fc7356':hot?gold:'#7899a2';ctx.fillRect(a-1.8,b-1.8,3.6,3.6);
   if(q.charge>0)stroke(a,b,px(p.x),py(p.z),'#ff932b88',1)
  }
  ring(px(0),py(0),7,mint);const ax=px(p.x),ay=py(p.z);
  ring(ax,ay,4,paper,2);stroke(ax,ay,ax+Math.cos(angle)*16,ay+Math.sin(angle)*16,paper,2);
- word('防区  /  '+sites.filter(s=>!s.off).length+' 座阵位',x+9,y+14,11,mint,'left');
- word('橙色  射程内     红色  蓄能     青色  中枢',x+9,y+h-13,10,paper,'left');
+ const active=sites.filter(s=>!s.off&&!won&&(!s.feed.spent||s.lit>0));
+ word('可用 '+active.length+'　装填 '+active.filter(s=>s.feed.reload>0).length+'　耗尽 '+sites.filter(s=>!s.off&&s.feed.spent&&s.lit<=0).length,x+9,y+14,11,mint,'left');
+ word('橙 射程内　红 蓄能　蓝 装填　灰圈 耗尽',x+9,y+h-13,10,paper,'left');
 }
 function hud(now){
  ctx.clearRect(0,0,W,H);if(mode!=='play')return;
  const X=W*.5,Y=H*.5,thin=H<510||W<570;
  if(open>0)snowGlass(ctx,W,H,t,open,hits.map(b=>({...project(p.clone().addScaledVector(b.dir,43)),age:b.age,power:b.power})));
- if(stun>0&&!input.shield){ctx.lineWidth=13;ctx.strokeStyle='rgba(242,99,56,'+(stun*.96)+')';ctx.strokeRect(0,0,W,H)}
+ hitMarkers(X,Y);
  const x0=(touch&&W>H?Math.max(28,W*.049):14),y0=(touch&&W<H?78:19);
  panel(x0,y0,184,52);word(Math.round(velocity.length())+' m/s     '+(p.y<0?'深':'高')+' '+Math.round(Math.abs(p.y))+' m',x0+10,y0+14,12,paper,'left');
  stroke(x0+10,y0+28,x0+173,y0+28,'#527686',2.7);
@@ -530,13 +635,33 @@ function hud(now){
  if(status){panel(X-83,anchor-12,166,24);word(status,X,anchor,12,input.shield?mint:gold)}
  if(t<tipEnd)word(tip,X,thin?H-41:H-73,thin?11:13,paper);
  if(showMap)chart();
+ else if(!won&&p.y>=0){
+  // Only the emplacement under the reticle reports ammunition, never a wall of labels.
+  let best=.9985,selected=null;
+  for(const s of sites)if(!s.off){
+   tmp.copy(s.fire).sub(p);
+   const d=tmp.length();
+   if(d>1250||d<1)continue;
+   const dot=tmp.dot(aim)/d;
+   if(dot>best&&!nearest(p,tmp.normalize(),d-1,s.base).b){best=dot;selected=s}
+  }
+  if(selected){
+   const f=selected.feed,energy=selected.type==='beam'||selected.type==='nova';
+   const state=selected.lit>0?'发射中':f.spent?(energy?'能量耗尽':'弹药耗尽'):f.reload>0?
+    (energy?'更换电源 ':'装填 ')+f.reload.toFixed(1)+' s':selected.charge>0?'蓄能':
+    (energy?'能量 ':'余弹 ')+f.rounds+' + '+f.reserve+(f.wait>=1?'　间隔 '+Math.ceil(f.wait)+' s':'');
+   word(labels[selected.type]+'　'+state,X,Y-(thin?33:41),11,f.spent?'#bbc9d1':paper);
+  }
+ }
 }
 function tick(dt){
  if(input.take('pause')){setMenu('pause');return}
  if(input.take('restart')){start(origin);return}
  if(input.take('view'))third=!third;
  if(input.take('map'))showMap=!showMap;
- t+=dt;timeout-=dt;stun-=dt;dash-=dt;dive-=dt;fault-=dt;beat=Math.max(0,beat-dt*3.1);
+ t+=dt;timeout-=dt;
+ while(impacts.length&&t-impacts[0].time>.66)impacts.shift();
+ dash-=dt;dive-=dt;fault-=dt;beat=Math.max(0,beat-dt*3.1);
  angle+=input.yaw;pitch=clamp(pitch+input.pitch,-1.555,1.555);input.yaw=input.pitch=0;position();
  if(input.shield&&!wasShield)snowSound.play('guard',.93);
  wasShield=input.shield;
