@@ -219,7 +219,8 @@
       const params = new URLSearchParams(query);
       const owner = params.has("uid") ? { kind: params.get("kind"), uid: params.get("uid") } : null;
       const controls = node("div");
-      controls.append(node("h3", owner ? "该账户的共创资料" : "未绑定账户的共创署名"));
+      const selected = users.find((user) => user.query === query);
+      controls.append(node("h3", owner ? selected?.title || "该账户的共创资料" : "未绑定账户的共创署名"));
       if (notice) controls.append(node("p", notice));
       if (owner) {
         controls.append(membershipForm(owner, membership, csrf));
@@ -275,7 +276,12 @@
     setUsers(rows) {
       users = rows.filter((user) => ["local", "usso"].includes(user.kind) && user.uid != null)
         .map((user) => ({
-          title: `${user.nickname || user.name || user.username || "未命名"} · ${user.kind === "local" ? "站内" : "USSO"} · ${user.uid}`,
+          title: [
+            user.nickname || user.name || user.username || "未命名",
+            user.kind === "local" && (user.name || user.username) && user.nickname &&
+              user.nickname !== (user.name || user.username) ? "用户名 " + (user.name || user.username) : "",
+            user.kind === "local" ? "站内" : "USSO", user.uid,
+          ].filter(Boolean).join(" · "),
           query: "?" + new URLSearchParams({ kind: user.kind, uid: String(user.uid) }),
         }));
       updateOptions();

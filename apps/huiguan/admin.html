@@ -142,7 +142,7 @@
     <h2 id="creator-admin-title" style="margin:30px 0 12px;font-size:16px;letter-spacing:2px;">共创档案管理</h2>
     <p>共创身份不会改变会馆角色、管理员权限或 LAB 资格。成员自行选择公开范围。</p>
     <div class="creator-admin__pick">
-      <label>查找账户 <input type="search" data-creator-admin-search placeholder="昵称或账户 ID"></label>
+      <label>查找账户 <input type="search" data-creator-admin-search placeholder="用户名、昵称或账户 ID"></label>
       <label>账户 <select data-creator-admin-owner><option value="">请选择</option></select></label>
       <button type="button" class="btn" data-creator-admin-unlinked>管理未绑定账户的署名</button>
     </div>
@@ -160,7 +160,7 @@
   <div id="exemptBox"><div class="state-box" style="margin-top:0;">加载中…</div></div>
 </div>
 
-<script src="/creator-admin.js?v=20261223"></script>
+<script src="/creator-admin.js?v=20261230bind"></script>
 <script>
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({

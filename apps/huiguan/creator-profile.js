@@ -65,10 +65,16 @@
   function render(root, { profile, membership, csrf, contributions: approvedRecords, publication_version: publicationVersion }) {
     if (!profile || typeof csrf !== "string" || !csrf) throw new Error("暂时无法读取共创设置。");
     const preview = node("section", null, "creator-profile-preview");
-    preview.append(node("h3", "当前档案 · 公开内容预览"));
-    const currentKind = labels[membership?.creator_kind] || "未登记共创身份";
-    preview.append(node("p", "共创身份：" + currentKind, "qc-hint"));
-    if (membership) {
+    const currentKind = labels[membership?.creator_kind];
+    const identity = document.querySelector("[data-creator-identity]");
+    if (identity) {
+      identity.querySelector("a").textContent = currentKind || "查看绑定说明";
+      identity.hidden = false;
+    }
+    preview.append(node("h3", currentKind ? "已绑定 · " + currentKind : "尚未绑定共创身份"));
+    if (!currentKind) {
+      preview.append(node("p", "已加入共创组？请向负责人提供上方的站内用户名，核对名录后由管理员绑定。统一账号请联系负责人单独核实。", "qc-hint"));
+    } else {
       const assignments = Array.isArray(membership.assignments) ? membership.assignments : [];
       const roles = node("ul");
       for (const { group, duty } of assignments) roles.append(node("li", group + " · " + duty));
@@ -232,6 +238,7 @@
       if (!root.isConnected || error.status === 404) return;
       const retry = button("重新读取");
       retry.addEventListener("click", load);
+      root.parentElement.hidden = false;
       root.replaceChildren(node("p", error.message, "qc-hint"), retry);
     } finally {
       delete root.dataset.loading;
