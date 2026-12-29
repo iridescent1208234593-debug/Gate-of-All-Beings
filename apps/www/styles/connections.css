@@ -1114,9 +1114,9 @@ a:hover {
   .join-contact { justify-self: start; text-align: left; }
 }
 @media (max-width: 600px) {
-  .connections-masthead { display: grid; align-items: start; gap: 0; }
+  .connections-masthead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0; }
   .connections-masthead > div { display: contents; }
-  .connections-masthead h1 { grid-area: 1 / 1; align-self: center; font-size: 27px; }
+  .connections-masthead h1 { grid-area: 1 / 1; align-self: center; font-size: clamp(23px, 7.2vw, 27px); }
   .connections-masthead .hall-action { grid-area: 1 / 2; justify-self: end; font-size: 13px; padding: 8px 12px; gap: 8px; }
   .connections-intro__lead { grid-area: 2 / 1 / 3 / 3; }
   .connections-index { margin-top: 12px; gap: 0 16px; }
