@@ -160,27 +160,31 @@ function followProfileHash() {
   focused.item.scrollIntoView({ block: "start" });
 }
 
+function setDirectoryVisible(visible) {
+  directory.hidden = !visible;
+  document.querySelector("[data-creator-nav]")?.toggleAttribute("hidden", !visible);
+}
+
 async function load() {
   retry.hidden = true;
   status.textContent = "正在读取共创档案……";
   try {
     const options = { cache: "no-cache", credentials: "omit", redirect: "error", headers: { Accept: "application/json" } };
-    let response = await fetch(endpoint, options);
-    const localOnly = hallOrigin === location.origin;
-    if (!localOnly && ([404, 405].includes(response.status) ||
+    // The public directory belongs to the hall. Local dev servers can proxy it on the page origin.
+    const origin = domains?.rootFor(location.hostname) === "localhost" ? location.origin : hallOrigin;
+    let response = await fetch(origin + endpoint, options);
+    if (origin !== hallOrigin && ([404, 405].includes(response.status) ||
       (response.ok && !response.headers.get("Content-Type")?.includes("application/json")))) {
       response = await fetch(hallOrigin + endpoint, options);
     }
     if ([404, 405].includes(response.status)) {
-      directory.hidden = true;
-      document.querySelector("[data-creator-nav]")?.setAttribute("hidden", "");
+      setDirectoryVisible(false);
       return;
     }
     if (!response.ok) throw new Error();
     const data = await response.json();
     if (!Array.isArray(data.members)) throw new Error();
-    directory.hidden = false;
-    document.querySelector("[data-creator-nav]")?.removeAttribute("hidden");
+    setDirectoryVisible(true);
     members = list(data.members).filter((member) => text(member.display_name));
     valueOptions(kind, new Map(members.flatMap((member) => {
       const value = text(member.creator_kind);
@@ -198,6 +202,7 @@ async function load() {
     credits.className = "creator-directory__credits";
     followProfileHash();
   } catch {
+    setDirectoryVisible(true);
     status.textContent = "暂时无法读取共创档案，本页联系与鸣谢仍可查看。";
     retry.hidden = false;
   }
