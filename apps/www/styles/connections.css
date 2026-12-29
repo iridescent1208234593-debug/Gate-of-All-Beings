@@ -1008,16 +1008,16 @@ a:hover {
 /* 会馆手记 */
 .connections {
   --hall-serif: "Noto Serif SC", "Songti SC", SimSun, serif;
-  --hall-leaf: #2c6756;
-  --hall-body: #40564e;
-  --hall-gold: #96622a;
-  --hall-plum: #825071;
+  --hall-leaf: var(--ling-accent-strong, var(--connections-ink));
+  --hall-body: var(--ling-ink-700, var(--connections-ink));
+  --hall-gold: var(--ling-amber-700, var(--connections-accent));
+  --hall-plum: var(--ling-plum-700, var(--connections-accent));
 }
 [data-theme="dark"] .connections {
-  --hall-leaf: #8ecfb6;
-  --hall-body: #c0cac3;
-  --hall-gold: #edbf81;
-  --hall-plum: #e4aacc;
+  --hall-leaf: var(--ling-moss-300, var(--connections-ink));
+  --hall-body: var(--ling-mist-300, var(--connections-ink));
+  --hall-gold: var(--ling-sun-300, var(--connections-accent));
+  --hall-plum: var(--connections-accent);
 }
 .connections-intro { padding: clamp(30px, 4vw, 58px) 0 0; }
 .connections-intro h1, .hall-journal h2, .join-feature h2, .hall-journal h3, .join-feature :is(dt, h3) {
@@ -1032,11 +1032,11 @@ a:hover {
 .hall-action {
   display: inline-flex; align-items: center; justify-content: center; gap: 22px;
   padding: 10px 21px; min-height: 46px; flex: none;
-  background: #204e40; border: 1px solid #467761; border-radius: 5px;
-  color: #fff4d9; font-size: 15px; font-weight: 500; text-decoration: none;
+  background: var(--ling-forest-700, var(--connections-ink)); border: 1px solid var(--ling-moss-600, var(--connections-line)); border-radius: 5px;
+  color: var(--ling-paper-100, var(--connections-canvas)); font-size: 15px; font-weight: 500; text-decoration: none;
 }
-.hall-action span { font-size: 18px; line-height: 1; color: #f1d19a; }
-.hall-action:hover { color: #fff; background: #306753; }
+.hall-action span { font-size: 18px; line-height: 1; color: var(--ling-sun-300, currentColor); }
+.hall-action:hover { color: var(--ling-on-accent, var(--connections-canvas)); background: var(--ling-moss-600, var(--connections-accent)); }
 .hall-link, .history-more { display: inline-block; color: var(--hall-leaf); padding: 9px 0; text-underline-offset: .4em; }
 .hall-journal {
   display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(270px, 1fr);
