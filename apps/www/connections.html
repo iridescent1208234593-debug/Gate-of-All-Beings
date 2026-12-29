@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" class="site-layout project-connections">
+<html lang="zh-CN">
   <head>
 <script src="/shared/site-domains/index.js"></script>
     <meta charset="UTF-8" />
@@ -7,107 +7,197 @@
     <meta name="theme-color" content="#18242b" />
     <meta
       name="description"
-      content="Iridescently 与开源项目、友站、创作者之间的连接与鸣谢。"
+      content="西木会馆和众生之门的项目时间轴、下一阶段目标、共创组招募与一路同行的朋友。"
     />
     <link rel="canonical" href="https://www.iridescently.cn/connections.html" />
     <link rel="icon" href="/favicon.png" />
     <script>
       (function(){try{var m=document.cookie.match(/(?:^|;\s*)hx_theme=(light|dark|auto)/);var p=m?m[1]:'auto';document.documentElement.dataset.theme=p==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;}catch(e){}})();
     </script>
-    <link rel="stylesheet" href="./styles/connections.css?v=20261122a" />
-    <title>连接与鸣谢 · Iridescently</title>
-</head>
+    <link rel="stylesheet" href="/shared/shared-ui/lingxi.css" />
+    <link rel="stylesheet" href="./styles/connections.css?v=20261229c" />
+    <title>联系与鸣谢 · Iridescently</title>
+  </head>
   <body>
     <script>document.addEventListener('xthemechange', function(event){var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',event.detail.resolved==='dark'?'#10171a':'#f1e9d9');});</script>
-    <script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129" data-theme-enabled></script>
+    <script src="/shared/shared-ui/site-nav.js?v=brand-20261215" data-theme-enabled></script>
 
     <main class="connections">
       <header class="connections-intro">
-        <p class="connections-eyebrow">
-          IRIDESCENTLY · CONNECTIONS &amp; CREDITS
-        </p>
-        <h1>连接与鸣谢</h1>
-        <p class="connections-intro__lead">
-          网站、会馆和设表系统，是大家一起折腾出来的。这里记下项目的进展、借助的开源项目、相邻的站点，以及一路提出建议、帮忙测试和陪伴的朋友。
-        </p>
+        <p class="connections-eyebrow">西木会馆　/　IRIDESCENTLY</p>
+        <div class="connections-masthead">
+          <div>
+            <h1>联系与鸣谢</h1>
+            <p class="connections-intro__lead">从第一份角色图鉴到一座可以串门的会馆。谢谢每一位画过角色、改过一行字、陪我们试过一局的朋友。</p>
+          </div>
+          <a class="hall-action" href="#join-us">加入共创组 <span aria-hidden="true">↘</span></a>
+        </div>
         <nav class="connections-index" aria-label="本页目录">
+          <a href="#project-history">项目时间轴</a>
+          <a href="#next-stage">下一阶段目标</a>
+          <a href="#join-us">共创组招募</a>
           <a href="#creator-directory" data-creator-nav hidden>共创档案</a>
-          <a href="#project-history">项目足迹</a>
           <a href="#open-source">开源与构建</a>
           <a href="#neighbors">友站与邻居</a>
           <a href="#with-thanks">特别感谢</a>
           <a href="#community-thanks">一起折腾的大家</a>
           <a href="#contact">联系与讨论</a>
-          <a href="#join-us">一起来折腾</a>
           <a href="#from-iridescently">来自 Iridescently</a>
         </nav>
       </header>
 
-      <section class="project-history" id="project-history" aria-labelledby="history-title">
-        <header><div><p class="connections-eyebrow">A PROJECT IN PROGRESS</p><h2 id="history-title">一点一点，走到这里</h2></div><p>阶段记录 · 横向滑动查看</p></header>
-        <div class="history-companions" data-companions aria-label="陪项目一起长大的 AI 协作精灵"></div>
-        <ol class="history-track" tabindex="0" aria-label="项目重大更新，左右滚动查看">
-          <li><span class="history-date">7/10</span><h3>官方角色图鉴</h3><p>完成官方角色画廊图鉴的初级编汇。</p></li>
-          <li><span class="history-date">8/8</span><h3>人物关系图谱</h3><p>完成官方角色关系图谱。</p></li>
-          <li><span class="history-date">8/12</span><h3>同人角色画廊</h3><p>完成同人角色画廊。</p></li>
-          <li data-crew="qwen codex"><span class="history-date">8/18</span><h3>聚灵小游戏</h3><p>完成聚灵小游戏。</p></li>
-          <li data-crew="qwen codex"><span class="history-date">8/23</span><h3>肉鸽卡牌游戏</h3><p>完成重生之门肉鸽卡牌游戏。</p></li>
-          <li data-crew="codex" data-relay="qwen"><span class="history-date">8/30</span><h3>灵境会馆</h3><p>完成经营模拟游戏。</p></li>
-          <li data-crew="codex"><span class="history-date">9/15</span><h3>项目整理</h3><p>优化项目文件与目录。</p></li>
-          <li data-crew="codex"><span class="history-date">10/1</span><h3>灵体互动</h3><p>完成灵体互动联机版。</p></li>
-          <li data-crew="codex"><span class="history-date">10/16</span><h3>画廊节奏与可读性</h3><p>调整画廊默认过渡、停留和自动播放速度，并为自定义设置加上轻薄磨砂底层，让节气图背景更鲜艳时也能看清控件。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/17 午</span><h3>账号、存档与安全</h3><p>云存档改为跟着账号走，旧存档只按可靠线索认领、认不出的先封存不乱分；站点安全分几轮加固，后台权限、公开列表和反爬观察都收紧了一圈；生命之树 OZtree 试验页先在本机试挂。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/17 下午</span><h3>众生之门 · 门庭与形象</h3><p>门庭按卡牌双门（入世历练 × 重生之门，准备合流）、省省海滩射击、聚灵依次重排，每扇门换成游戏实拍画面，悬停展开演示与介绍；玩家形象支持多开与删除，种族分为人类 / 妖精 / 其他 → 种族 → 细分，并可写备注；返回门庭不再重复播放开场动画；电脑与手机的导航和布局一并整理。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/17 傍晚</span><h3>一条导航连起三站</h3><p>节气画廊、西木会馆和众生之门共用同一条顶部导航，带在线状态、语言和账号，加载改为就地显示；品牌标重画成红绿蓝三颗像素小球；入世历练换成一扇森林大门，悬停播放战斗与地图，重生之门作为「爬塔篇」并入其中；新形象可以从开场完整走一遍。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/17 深夜 → 10/18</span><h3>会馆共创与夜间修缮</h3><p>西木会馆加入编辑码、荣誉长老 / 妖王称号与审核，官方角色下多了同人画廊，可以点赞和评论，点赞收藏也有了小动效；头像裁剪偏移修正，保存时图片并行上传；修好发布后旧页面被缓存、服务器空转占满 CPU 的问题，并完成新一轮安全加固。</p></li>
-          <li data-crew="claude"><span class="history-date">10/18</span><h3>顶栏与时间线小伙伴</h3><p>主站顶部导航换成轻薄磨砂玻璃；时间线旁住进三只陪项目长大的 AI 小精灵——Qwen 水豚、Codex 终端小机器人和像素 Claude，每个节点都标出是谁一起走过的。</p></li>
-          <li data-crew="codex"><span class="history-date">10/18</span><h3>发布可见性与连接稳定</h3><p>修复发布后浏览器继续使用旧版模块资源的问题，也处理了连接重置后服务空转占满 CPU 的情况；会馆共创画廊和对应的安全修缮同步完成。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/19 早</span><h3>扛住注册高峰</h3><p>注册高峰时服务器不再排队卡住，门户空转占满 CPU 的情况被压住；随后主站整体交给香港服务器承载。</p></li>
-          <li data-crew="claude"><span class="history-date">10/19</span><h3>入世历练可以重玩</h3><p>战败也会带回掉落，同行者会受伤甚至陨落，5 小时后复活；打完可以直接走向重生之门。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/19 晚</span><h3>众生之门 · 共同旅途</h3><p>手记成为众生之门的主界面：入世历练、重生之门和新加入的灵质修行共用同一份角色名册、灵卡目录和进度账本，重生之门的结算会回到公共资源里；修好灵质空间悟得词条时的报错，卡牌动效也改为从本站加载。</p></li>
-          <li data-crew="codex"><span class="history-date">10/19</span><h3>众生之门共享进度</h3><p>把重生之门和灵质修行接入同一角色、卡牌目录与进度账本，补齐战败掉落、同行者受伤与复原等流程；游戏资源改为本站加载，并修复相关存档与结算问题。</p></li>
-          <li data-crew="codex"><span class="history-date">10/20</span><h3>画廊、小游戏与双服务器</h3><p>修复会馆展示页和小游戏入口的访问问题，节气画廊增加账号互动与轻量 WebP 预览，并完善香港正式站与本机预览的发布管理；游客保存提醒也接入会馆登录态和众生之门建档流程。</p></li>
-          <li data-crew="claude"><span class="history-date">10/21</span><h3>统一的按钮、输入框与弹窗</h3><p>会馆和众生之门共用的界面组件库整理了一遍：按钮、输入框、确认弹窗补齐悬停、按下、键盘焦点和加载状态，手机上的点按区域加大到 44px，文字对比度提高，弹窗可以用键盘操作；设计系统里新增了一页带实时演示的组件库。</p></li>
-          <li data-crew="codex"><span class="history-date">10/21</span><h3>项目支持入口</h3><p>联系与鸣谢页加入 PayPal 项目赞助按钮，让想支持项目的朋友多一个方便的选择。</p></li>
-          <li data-crew="codex"><span class="history-date">10/22</span><h3>会馆角色档案与轻量图库</h3><p>公开角色登记卡可以原位修改，官方角色与同人作品各归其位；图库列表优先加载轻量 WebP 预览，原图访问收紧到获准的查看方式。</p></li>
-          <li data-crew="codex"><span class="history-date">10/22</span><h3>众生之门手机横屏引导</h3><p>开场与门庭按横屏体验整理，手机竖屏进入时会提示横过来，可尝试全屏横屏，也能随时切回竖屏继续使用。</p></li>
-          <li data-crew="codex"><span class="history-date">10/23</span><h3>会馆账号称号防冒用</h3><p>注册和改名时拦截与官方角色重名的称号，并识别全角、大小写和不可见格式字符等变体，减少误认与冒充。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/24</span><h3>香港正式站上线</h3><p>主站整体迁到香港服务器，域名、证书、反向代理和 Cloudflare 隧道一并整理；预览与正式分开，发布有据可查。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/26</span><h3>目录换成规范布局</h3><p>仓库按 apps / services / packages / tools / infra 重组，旧的 portal、server、shared 目录退场；数据、素材与发布目录各自分开，迁移脚本可重复执行并自校验。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/27 早</span><h3>账号体系重做</h3><p>登录与注册彻底分开，登录不再自动建号；USSO 账号可以设置登录密码，用昵称或邮箱直接登录；邮箱成为找回密码的通道，USSO 与站内账号都支持；注册必填邮箱，发信失败时自动跳过验证、不阻塞注册；身份申请一律要求填写理由。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/27 晚</span><h3>节气画廊终于亮起来</h3><p>查了很多轮才确认：画廊从来没走过构建流程，发上去的一直是源码，浏览器解析不了裸模块、CSS 与资源导入，所以永远空白。接入构建流程后，三千多张原图压成 384 张 WebP 预览，3D 画廊第一次完整显示；同时把「设表」数据从旧库补回——迁移时漏搬了一千多位用户的角色，幸好旧数据根还在。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/28</span><h3>点赞、留言与两个停摆的服务</h3><p>画廊加入点赞与留言：每张贺图可赞一次、每人最多五张图，点过赞就能留言，每账号每 IP 六十分钟一条；留言以弹幕从下往上飘，点左下角的圆球可以写一句。账户页所有原生弹窗换成站点自己的样式。另外修好了两个悄悄停摆的后台——数值后台和灵质空间，它们的工作目录还指向迁移前的旧路径，导致部分玩法一直报「未启动」。</p></li>
-          <li data-crew="codex claude"><span class="history-date">10/29 → 10/30</span><h3>正式地址换成 iridescently.cn</h3><p>站点开始以 iridescently.cn 作为唯一正式地址：主站、西木会馆、众生之门和 OC 站都搬到 .cn 下，原来 iridescently.xyz 的页面会自动跳到 .cn 上对应的同一页，带 www 的地址也能打开。公告里提前发了域名迁移预告，请大家更新收藏夹；同时加了「名号规范」，官方角色名不再能用作账号名或设表名。迁移当天发现，停留在旧地址页面上保存设表、上传图片会被跳转打断而失败，当晚就修好了：保存和上传留在原地址完成，只有打开页面时才跳转。</p></li>
-          <li data-crew="claude"><span class="history-date">10/31</span><h3>世界地图直达，门庭适配小屏</h3><p>在任意站点地址后面加上 /map 就能直接打开世界地图；众生之门门庭开场在小屏和矮屏上的提示、跳过按钮和署名不再被挡住或挤在一起。</p></li>
-          <li data-crew="claude codex"><span class="history-date">11/1 → 11/3</span><h3>又一轮安全巡检</h3><p>逐项检查并修好十几处隐患：保存设表时会先检查图片和内容，每个账号也有了上限；明显异常的游戏成绩先进待审，不直接上排行榜；账号封禁改为只有管理员能操作；会馆偶尔被前一个请求「串线」的问题也一并修好。</p></li>
-          <li data-crew="claude"><span class="history-date">11/3</span><h3>国内访问换了条快路</h3><p>iridescently.cn 改走新的加速线路，国内打开会馆和众生之门更稳更快。</p></li>
-          <li data-crew="claude"><span class="history-date">11/4</span><h3>搬进新的香港服务器</h3><p>正式站搬到一台新的香港服务器；从这次起，每次发布都封存成一个固定版本，出问题可以一键退回上一版，大家的数据不随代码替换。顺手修好了首页图库预览图的文件名。</p></li>
-          <li data-crew="claude"><span class="history-date">11/4 → 11/6</span><h3>旧地址全部转到 .cn</h3><p>搬进新服务器后，iridescently.xyz 和 iridescently.dpdns.org 不再单独提供服务，所有访问都集中到 iridescently.cn。这两天旧地址先显示「站点已迁移」的提示，之后出现打不开的情况，并不是会馆出了故障，账号、设表、画廊和游戏进度都在 .cn 上原样保留。请直接访问 iridescently.cn，用原来的账号登录即可；收藏夹和分享出去的旧链接，把 .xyz 或 .dpdns.org 换成 .cn 就能打开同一页。</p></li>
-          <li data-crew="claude"><span class="history-date">11/6</span><h3>西木会馆来到 B 站 Toy</h3><p>为 B 站 Toy 做了一张会馆门庭页，实时展示会馆里最受欢迎的同人角色和官方图鉴，并能直接跳回会馆、卡牌和灵境会馆；只读取公开画廊已经展示的内容。</p></li>
-          <li data-crew="claude"><span class="history-date">11/6</span><h3>会馆 LAB 试验场</h3><p>用 Godot 搭了一个可以多人同时在线的会馆测试世界，先在小范围里试玩，验证联机与在会馆里「到场」的玩法。</p></li>
-          <li data-crew="codex"><span class="history-date">11/7</span><h3>同人审核台多人同步</h3><p>审核员的待审列表会自动同步最新处理结果；遇到内容更新冲突时及时刷新，减少重复审核，也避免旧页面误处理作者的新稿。</p></li>
-          <li data-crew="codex"><span class="history-date">11/8</span><h3>手机进入众生之门更轻松</h3><p>手机竖屏进入游戏后，等待五秒会自动切换成横向画面，不必再手动转动手机；已经横持时则直接进入游戏。</p></li>
-          <li data-crew="codex"><span class="history-date">11/8</span><h3>画廊与账号入口一起打磨</h3><p>同人画廊改用轻量缩略图，图片加载更省流量；登录和注册分成独立表单，注册时即时检查填写内容，手机上也更好操作。</p></li>
-          <li data-crew="codex"><span class="history-date">11/8</span><h3>任务链奖励记入每日记录</h3><p>修正任务链奖励没有日期、无法计入每日统计的问题，并补齐历史记录；一次性奖励仍不占用每日积分额度。</p></li>
-          <li data-crew="codex"><span class="history-date">11/9</span><h3>全站加入意见反馈入口</h3><p>顶部导航增加意见反馈链接，遇到问题或想到新点子时，可以从站内直接找到反馈入口。</p></li>
-          <li data-crew="codex"><span class="history-date">11/10</span><h3>会馆信息公开，名字规则补齐</h3><p>新增会馆信息页，集中查看成员、设表统计、管理名单与公告；注册、改名和角色发布也补齐名字保护，避免占用他人的角色名或冒用保留名称。</p></li>
-          <li><time class="history-date" datetime="2026-11-14">11/14</time><h3>邮箱验证与手机横竖屏</h3><p>GitHub 已合入：邮箱验证成功后不再重复要求输入邮箱；退出卡牌玩法后恢复原本的浏览方向。</p></li>
-          <li><time class="history-date" datetime="2026-11-15">11/15</time><h3>灵体试验场的设备提示</h3><p>GitHub 已合入：遇到浏览器不支持 WebGPU 时，会说明为什么进不去，并给手机用户可尝试的办法。</p></li>
-          <li><time class="history-date" datetime="2026-11-16">11/16</time><h3>世界地图补齐湘竹会馆档案</h3><p>GitHub 已合入：为地图上的湘竹会馆补充来历和馆内设定，不再只有「等待补充档案」的占位文字。</p></li>
-          <li><time class="history-date" datetime="2026-11-18">11/18</time><h3>卡牌旋转按钮不再被盖住</h3><p>GitHub 已合入：把手机端卡牌的横竖屏切换按钮移到左侧中部，避开「切换服务器」入口。</p></li>
-          <li><time class="history-date" datetime="2026-11-19">11/19</time><h3>公开图库的访问统计与隐私说明</h3><p>正式站：公开图库接入访问统计，用于了解访问量、来路和页面错误；会馆账户页没有接入这项统计。相关说明已补入《隐私政策》。</p></li>
-          <li><time class="history-date" datetime="2026-11-22">11/22</time><h3>共创档案与 LAB 统一登录准备</h3><p>GitHub 已合入，尚未开放：为驻馆共创者和客席共创者准备了可自愿公开的档案，也为 Windows、Android 和网页 LAB 准备了会馆账户登录入口。LAB 测试资格仍单独授权，原测试码保留。</p></li>
-          <li><time class="history-date" datetime="2026-11-23">11/23</time><h3>同人画廊排序、预览与复审</h3><p>正式站：画廊默认按点赞数排序，也可切换到「最新审核公开」。审核台能打开准确的待审稿，作者也能预览自己的设表。每张公开设表最多保留最近三份不同的已审核公开版本；管理员可以查看审核记录，并将仍申请公开的退回稿送回复审，不会直接公开。</p></li>
-          <li class="history-next" data-crew="codex claude"><span class="history-date">接下来</span><h3>还在继续折腾</h3><p>更多游戏与捏脸系统，继续探索中。</p></li>
-        </ol>
-      </section>
+      <div class="hall-journal">
+        <section class="project-history" id="project-history" aria-labelledby="history-title">
+          <header>
+            <p class="connections-eyebrow">MILESTONES</p>
+            <h2 id="history-title">项目时间轴</h2>
+            <span class="history-count" role="status"></span>
+          </header>
+          <nav class="history-months" hidden aria-label="按月份查看项目足迹"></nav>
+          <ol class="history-track" aria-label="项目足迹，从近到远">
+            <li><time class="history-date" datetime="2026-12-29">12/29</time><span class="history-stage">会馆记事</span><h3>会馆共创组招募伙伴</h3><p>从七月的第一份角色图鉴，到今天的会馆和众生之门，我们把足迹按月收好。下一阶段的目标也记进了佳霖作品台。欢迎来共创组挑一件喜欢的事。</p></li>
+            <li><time class="history-date" datetime="2026-12-28">12/28</time><span class="history-stage">本地试玩</span><h3>在《无限突防》里穿过三层楼</h3><p>雪谷的独立试玩重做了指挥楼和营楼。对准屋顶持续吞噬，能逐层打通楼板，再沿着缺口落进地下。</p></li>
+            <li><time class="history-date" datetime="2026-12-25">12/25</time><span class="history-stage">正式站</span><h3>再打开会馆，小黑来得更快了</h3><p>小黑的四段动作可以留在浏览器里，下次点开时直接复用。世界地图和小黑的文件也有了就近读取的通道。</p></li>
+            <li><time class="history-date" datetime="2026-12-25">12/25</time><span class="history-stage">正式站</span><h3>从一张七夕贺图开始</h3><p>节气画廊整理出 593 张轻量预览，移走误入画廊的底纹。翻开第一张，是《2011 年七夕节贺图》。</p></li>
+            <li><time class="history-date" datetime="2026-12-25">12/25</time><span class="history-stage">本地试玩</span><h3>带着灵境去龙游放鱼</h3><p>从西木带一方小塘出发，经过青岚，到龙游北码头放流。一尾鱼离开随身的灵境，进了码头的水域。</p></li>
+            <li><time class="history-date" datetime="2026-12-25">12/25</time><span class="history-stage">本地试玩</span><h3>请虹来庭院坐坐</h3><p>在《照见》里摆一株海棠、一把长椅，请虹来做客。等他自己挑个地方坐下，再聊聊你为什么这样布置。</p></li>
+            <li><time class="history-date" datetime="2026-12-25">12/25</time><span class="history-stage">开发中</span><h3>走进云溪的西院</h3><p>众生之门的三维场景在虚幻引擎里继续搭建。沿长街走进西院，可以看到客舍、水井和能互动的陈设。</p></li>
+            <li><time class="history-date" datetime="2026-12-24">12/24</time><span class="history-stage">本地试玩</span><h3>从西木去青岚，再到龙游</h3><p>众生之门的联机试验把三地接了起来。我们带着会馆形象出门，在青岚换装、逛市集，再去龙游听一段导览。</p></li>
+            <li><time class="history-date" datetime="2026-12-24">12/24</time><span class="history-stage">网页试玩</span><h3>雪谷里的一次低空突防</h3><p>《最终兵器 · 单兵突防》加入网页试玩。转向、受击反馈和镜头晃动都做了调整，触屏也能操控。</p></li>
+            <li><time class="history-date" datetime="2026-12-24">12/24</time><span class="history-stage">已合入</span><h3>认领、交稿，再请另一位伙伴验收</h3><p>共创工单补上「待我处理」和「我的工单」。承接人提交成果后，由发起组负责人验收，历史美术工单仍单独保留。</p></li>
+            <li><time class="history-date" datetime="2026-12-24">12/24</time><span class="history-stage">正式站</span><h3>西木会馆有了自己的标志</h3><p>宋星星为西木会馆设计了标志。浅色和深色页面各有合适的版本，分享会馆页面时也能认出它。</p></li>
+            <li><time class="history-date" datetime="2026-12-23">12/23</time><span class="history-stage">正式站</span><h3>熟悉的三栏档案室回来了</h3><p>恢复十月的三页书和窄书脊。点开一栏，其余两栏仍然露出书名，第一次展开也能从标题读起。</p></li>
+            <li><time class="history-date" datetime="2026-12-23">12/23</time><span class="history-stage">正式站</span><h3>地图加载慢了，可以再试一次</h3><p>地图资料分头读取。等得久时，页面会告诉你还在加载，也留了重试入口。手机横屏看地图时，工具栏也重新排过。</p></li>
+            <li><time class="history-date" datetime="2026-12-23">12/23</time><span class="history-stage">正式站</span><h3>找会馆、找玩法，各有路标</h3><p>项目介绍把西木会馆和众生之门分开讲清。想替角色选个落脚处，可以直接去看世界地图。</p></li>
+            <li><time class="history-date" datetime="2026-12-23">12/23</time><span class="history-stage">正式站</span><h3>改名申请可以从头走到尾</h3><p>修好申请改名时打不开的弹窗，也保留了第一次加冕的缘由。旧申请不会再把后来取得的称号盖掉。</p></li>
+            <li><time class="history-date" datetime="2026-12-19">12/19</time><span class="history-stage">已合入</span><h3>为妖王别称留一条改名的路</h3><p>改名时可以写下缘由，交给馆长审核。在新名字通过之前，原来的别称会一直保留。</p></li>
+            <li><time class="history-date" datetime="2026-12-15">12/15</time><span class="history-stage">已合入</span><h3>妖王不必再加冕一次</h3><p>已经获得妖王称号的馆友，再点申请时会收到提示，避免重复领取。</p></li>
+            <li><time class="history-date" datetime="2026-12-13">12/13</time><span class="history-stage">本地试玩</span><h3>在灵境里等一窝蜂</h3><p>给林泽留多少树，会改变蜜蜂的去留。我们试着养蜂、移送种群、预测明天，也看到了带着出生地和特质的妖精。</p></li>
+            <li><time class="history-date" datetime="2026-12-12">12/12</time><span class="history-stage">已合入</span><h3>确认、退回和输入都在站内完成</h3><p>会馆把剩下的浏览器弹窗换成共用对话框。输入理由或接连确认时，键盘焦点会跟着当前窗口走。</p></li>
+            <li><time class="history-date" datetime="2026-12-12">12/12</time><span class="history-stage">已合入</span><h3>按小组找工单</h3><p>共创工作台有了分组目录，可以分别看一组发起和承接的任务。手机上先看到待办，再往下填新工单。</p></li>
+            <li><time class="history-date" datetime="2026-12-11">12/11</time><span class="history-stage">已合入</span><h3>用中文把工单说清楚</h3><p>共创组整理了从新建到验收的中文模板。写明交给哪一组、何时交和怎样验收，组员就能照着同一份说明往下做。</p></li>
+            <li><time class="history-date" datetime="2026-12-11">12/11</time><span class="history-stage">正式站</span><h3>门庭里多了一只小黑</h3><p>奕潞制作的小黑桌宠来到了页面角落。可以调整他的大小，点一点看他惊醒、起跳，也能收起来，安心看档案。</p></li>
+            <li><time class="history-date" datetime="2026-12-09">12/09</time><span class="history-stage">已合入</span><h3>引导跟着打开的书页走</h3><p>新人引导会追踪当前展开的栏目，翻到另一扇书页时，提示也跟着换位置。</p></li>
+            <li><time class="history-date" datetime="2026-12-08">12/08</time><span class="history-stage">已合入</span><h3>取名时再核对一遍</h3><p>注册时也会检查昵称是否已经有人使用，减少两位馆友用同一个名字引起的误会。</p></li>
+            <li><time class="history-date" datetime="2026-12-07">12/07</time><span class="history-stage">已合入</span><h3>档案室的三扇书页</h3><p>重新整理会馆首页的三栏布局，处理展开时页面突然跳动、触屏切换不顺手的问题。</p></li>
+            <li><time class="history-date" datetime="2026-12-07">12/07</time><span class="history-stage">已合入</span><h3>这局要不要从头来过</h3><p>重生之门允许主动放弃进行中的一局，清掉进度前会再问一次。回到门庭时也会重新核对当前账号。</p></li>
+            <li><time class="history-date" datetime="2026-12-06">12/06</time><span class="history-stage">测试版</span><h3>众生牌录，六系开局</h3><p>御灵、生灵、造物、空间、心灵、锁御各有不同的开局。试炼配了一份共创表，方便一起讨论卡牌和遭遇。</p></li>
+            <li><time class="history-date" datetime="2026-12-05">12/05</time><span class="history-stage">已合入</span><h3>登记和公开分开处理</h3><p>把角色记进自己的名册后，还要走投稿和审核流程，才会在公开展示页与大家见面。</p></li>
+            <li><time class="history-date" datetime="2026-12-04">12/04</time><span class="history-stage">已合入</span><h3>把细表里的数值对上</h3><p>逐项核对属性、检定和保存字段。已有的旧设定仍能读回来，公开展示时还没填写的部分留有提示。</p></li>
+            <li><time class="history-date" datetime="2026-12-03">12/03</time><span class="history-stage">正式站</span><h3>给角色留出六页纸</h3><p>人设登记多了「详细设定登记」。除了名字和立绘，还能慢慢填上形貌、喜恶、过往与隐秘。</p></li>
+            <li><time class="history-date" datetime="2026-12-02">12/02</time><span class="history-stage">测试版</span><h3>给联机世界少发几遍坐标</h3><p>LAB 把角色移动和场景变化打包传送，同一批位置不用反复发送。人多时能少传一些重复数据。</p></li>
+            <li><time class="history-date" datetime="2026-12-02">12/02</time><span class="history-stage">已合入</span><h3>不同小组可以一起接力</h3><p>工单从美术组扩展到跨组合作。发起方写清需要什么、怎样算完成，承接方再认领和交稿。</p></li>
+            <li><time class="history-date" datetime="2026-12-01">12/01</time><span class="history-stage">已合入</span><h3>一张卡面从领稿到署名</h3><p>「众生绘卷」美术工单纳入项目。画师可以认领任务、提交稿件，负责人验收后留下贡献记录。</p></li>
+            <li><time class="history-date" datetime="2026-11-29">11/29</time><span class="history-stage">测试版</span><h3>门庭添了「冬冬拯救行动」</h3><p>年年今天也在补坑中制作的网页游戏来到众生之门。可以自己动手补坑，也可以选自动补坑，试试能多快救出冬冬。</p></li>
+            <li><time class="history-date" datetime="2026-11-29">11/29</time><span class="history-stage">正式站</span><h3>拿不准的设表，请馆友一起看</h3><p>审核员可以把疑难稿送去公审。登录的馆友能读这一版设定、看立绘、给建议，最后仍由审核员决定。</p></li>
+            <li><time class="history-date" datetime="2026-11-28">11/28</time><span class="history-stage">已合入</span><h3>穿过门，音乐也跟着走</h3><p>进入卡牌门庭或跳过开场时，配乐接到门里的段落。反复进出玩法时，也会清理上一次留下的声音和画面。</p></li>
+            <li><time class="history-date" datetime="2026-11-28">11/28</time><span class="history-stage">测试版</span><h3>去朋友的灵质空间，先敲敲门</h3><p>邀请要等对方接受才生效。客人可以和空间里的物件互动，布置房间的权利留给主人。</p></li>
+            <li><time class="history-date" datetime="2026-11-27">11/27</time><span class="history-stage">测试版</span><h3>在新人引导里捏一个自己</h3><p>LAB 把创建形象和新手教学接到一起。第一次来，就可以试着搭出自己想带进会馆的模样。</p></li>
+            <li><time class="history-date" datetime="2026-11-27">11/27</time><span class="history-stage">已合入</span><h3>立绘从哪来，退回后怎么改</h3><p>提交人设时要说明立绘来源。审核员遇到自己的稿件需要回避，已通过的稿件也可以写明理由退回给作者。</p></li>
+            <li><time class="history-date" datetime="2026-11-26">11/26</time><span class="history-stage">测试版</span><h3>从 LAB 去海滩守一回阵地</h3><p>试验场加入海滩防守和通往网页游戏的入口，手机上的操作布局也跟着调整。</p></li>
+            <li><time class="history-date" datetime="2026-11-26">11/26</time><span class="history-stage">已合入</span><h3>翻到一半，断网也不会跳页</h3><p>官方画廊加载下一页失败时，已经看到的角色会留在原处。再试一次，接着读这一页。换搜索词也不会被上一次的结果抢先。</p></li>
+            <li><time class="history-date" datetime="2026-11-25">11/25</time><span class="history-stage">测试版</span><h3>带着会馆账号走进 LAB</h3><p>联机试验场接入会馆登录、旧存档认领和排队，Windows 与安卓也有了登录入口。参加测试仍要看当期开放安排。</p></li>
+            <li><time class="history-date" datetime="2026-11-25">11/25</time><span class="history-stage">已合入</span><h3>设表保存时可以接着写</h3><p>点过保存后又补了几句话，先发出去的那一版回来时，会留下你刚写的新内容。审核记录也能查到具体是哪一稿。</p></li>
+            <li><time class="history-date" datetime="2026-11-25">11/25</time><span class="history-stage">已合入</span><h3>第一次进会馆，有人带路了</h3><p>新人引导开始串起会馆里的入口。我们也把常用的颜色、字样和间距整理进「灵息」，给各页共用。</p></li>
+            <li><time class="history-date" datetime="2026-11-25">11/25</time><span class="history-stage">已合入</span><h3>换个账号，接着经营自己的会馆</h3><p>切换账号时重新核对本机和云端的经营存档。两边进度有出入时，先保留各自的记录。</p></li>
+            <li><time class="history-date" datetime="2026-11-24">11/24</time><span class="history-stage">已合入</span><h3>写到一半的设表，留在这台设备上</h3><p>新建人设时，部分文字会在当前标签页按账号暂存 12 小时。公开过的设表改稿后，也会交给另一位审核员复看。</p></li>
+            <li><time class="history-date" datetime="2026-11-23">11/23</time><h3>同人画廊排序、预览与复审</h3><p>正式站：画廊默认按点赞数排序，也可切换到「最新审核公开」。审核台能打开准确的待审稿，作者也能预览自己的设表。每张公开设表最多保留最近三份不同的已审核公开版本；管理员可以查看审核记录，并将仍申请公开的退回稿送回复审，不会直接公开。</p></li>
+            <li><time class="history-date" datetime="2026-11-22">11/22</time><h3>共创档案与 LAB 统一登录准备</h3><p>GitHub 已合入，尚未开放：为驻馆共创者和客席共创者准备了可自愿公开的档案，也为 Windows、Android 和网页 LAB 准备了会馆账户登录入口。LAB 测试资格仍单独授权，原测试码保留。</p></li>
+            <li><time class="history-date" datetime="2026-11-19">11/19</time><h3>公开图库的访问统计与隐私说明</h3><p>正式站：公开图库接入访问统计，用于了解访问量、来路和页面错误；会馆账户页没有接入这项统计。相关说明已补入《隐私政策》。</p></li>
+            <li><time class="history-date" datetime="2026-11-18">11/18</time><h3>卡牌旋转按钮不再被盖住</h3><p>GitHub 已合入：把手机端卡牌的横竖屏切换按钮移到左侧中部，避开「切换服务器」入口。</p></li>
+            <li><time class="history-date" datetime="2026-11-16">11/16</time><h3>世界地图补齐湘竹会馆档案</h3><p>GitHub 已合入：为地图上的湘竹会馆补充来历和馆内设定，不再只有「等待补充档案」的占位文字。</p></li>
+            <li><time class="history-date" datetime="2026-11-15">11/15</time><h3>灵体试验场的设备提示</h3><p>GitHub 已合入：遇到浏览器不支持 WebGPU 时，会说明为什么进不去，并给手机用户可尝试的办法。</p></li>
+            <li><time class="history-date" datetime="2026-11-14">11/14</time><h3>邮箱验证与手机横竖屏</h3><p>GitHub 已合入：邮箱验证成功后不再重复要求输入邮箱；退出卡牌玩法后恢复原本的浏览方向。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-11-10">11/10</time><h3>会馆信息公开，名字规则补齐</h3><p>新增会馆信息页，集中查看成员、设表统计、管理名单与公告；注册、改名和角色发布也补齐名字保护，避免占用他人的角色名或冒用保留名称。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-11-09">11/9</time><h3>全站加入意见反馈入口</h3><p>顶部导航增加意见反馈链接，遇到问题或想到新点子时，可以从站内直接找到反馈入口。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-11-08">11/8</time><h3>任务链奖励记入每日记录</h3><p>修正任务链奖励没有日期、无法计入每日统计的问题，并补齐历史记录；一次性奖励仍不占用每日积分额度。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-11-08">11/8</time><h3>画廊与账号入口一起打磨</h3><p>同人画廊改用轻量缩略图，图片加载更省流量；登录和注册分成独立表单，注册时即时检查填写内容，手机上也更好操作。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-11-08">11/8</time><h3>手机进入众生之门更轻松</h3><p>手机竖屏进入游戏后，等待五秒会自动切换成横向画面，不必再手动转动手机；已经横持时则直接进入游戏。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-11-07">11/7</time><h3>同人审核台多人同步</h3><p>审核员的待审列表会自动同步最新处理结果；遇到内容更新冲突时及时刷新，减少重复审核，也避免旧页面误处理作者的新稿。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-11-06">11/6</time><h3>会馆 LAB 试验场</h3><p>用 Godot 搭了一个可以多人同时在线的会馆测试世界，先在小范围里试玩，验证联机与在会馆里「到场」的玩法。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-11-06">11/6</time><h3>西木会馆来到 B 站 Toy</h3><p>为 B 站 Toy 做了一张会馆门庭页，实时展示会馆里最受欢迎的同人角色和官方图鉴，并能直接跳回会馆、卡牌和灵境会馆；只读取公开画廊已经展示的内容。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-11-04">11/4 → 11/6</time><h3>旧地址全部转到 .cn</h3><p>搬进新服务器后，iridescently.xyz 和 iridescently.dpdns.org 不再单独提供服务，所有访问都集中到 iridescently.cn。这两天旧地址先显示「站点已迁移」的提示，之后出现打不开的情况，并不是会馆出了故障，账号、设表、画廊和游戏进度都在 .cn 上原样保留。请直接访问 iridescently.cn，用原来的账号登录即可；收藏夹和分享出去的旧链接，把 .xyz 或 .dpdns.org 换成 .cn 就能打开同一页。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-11-04">11/4</time><h3>搬进新的香港服务器</h3><p>正式站搬到一台新的香港服务器；从这次起，每次发布都封存成一个固定版本，出问题可以一键退回上一版，大家的数据不随代码替换。顺手修好了首页图库预览图的文件名。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-11-03">11/3</time><h3>国内访问换了条快路</h3><p>iridescently.cn 改走新的加速线路，国内打开会馆和众生之门更稳更快。</p></li>
+            <li data-crew="claude codex"><time class="history-date" datetime="2026-11-01">11/1 → 11/3</time><h3>又一轮安全巡检</h3><p>逐项检查并修好十几处隐患：保存设表时会先检查图片和内容，每个账号也有了上限；明显异常的游戏成绩先进待审，不直接上排行榜；账号封禁改为只有管理员能操作；会馆偶尔被前一个请求「串线」的问题也一并修好。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-10-31">10/31</time><h3>世界地图直达，门庭适配小屏</h3><p>在任意站点地址后面加上 /map 就能直接打开世界地图；众生之门门庭开场在小屏和矮屏上的提示、跳过按钮和署名不再被挡住或挤在一起。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-29">10/29 → 10/30</time><h3>正式地址换成 iridescently.cn</h3><p>站点开始以 iridescently.cn 作为唯一正式地址：主站、西木会馆、众生之门和 OC 站都搬到 .cn 下，原来 iridescently.xyz 的页面会自动跳到 .cn 上对应的同一页，带 www 的地址也能打开。公告里提前发了域名迁移预告，请大家更新收藏夹；同时加了「名号规范」，官方角色名不再能用作账号名或设表名。迁移当天发现，停留在旧地址页面上保存设表、上传图片会被跳转打断而失败，当晚就修好了：保存和上传留在原地址完成，只有打开页面时才跳转。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-28">10/28</time><h3>点赞、留言与两个停摆的服务</h3><p>画廊加入点赞与留言：每张贺图可赞一次、每人最多五张图，点过赞就能留言，每账号每 IP 六十分钟一条；留言以弹幕从下往上飘，点左下角的圆球可以写一句。账户页所有原生弹窗换成站点自己的样式。另外修好了两个悄悄停摆的后台——数值后台和灵质空间，它们的工作目录还指向迁移前的旧路径，导致部分玩法一直报「未启动」。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-27">10/27 晚</time><h3>节气画廊终于亮起来</h3><p>查了很多轮才确认：画廊从来没走过构建流程，发上去的一直是源码，浏览器解析不了裸模块、CSS 与资源导入，所以永远空白。接入构建流程后，三千多张原图压成 384 张 WebP 预览，3D 画廊第一次完整显示；同时把「设表」数据从旧库补回——迁移时漏搬了一千多位用户的角色，幸好旧数据根还在。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-27">10/27 早</time><h3>账号体系重做</h3><p>登录与注册彻底分开，登录不再自动建号；USSO 账号可以设置登录密码，用昵称或邮箱直接登录；邮箱成为找回密码的通道，USSO 与站内账号都支持；注册必填邮箱，发信失败时自动跳过验证、不阻塞注册；身份申请一律要求填写理由。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-26">10/26</time><h3>目录换成规范布局</h3><p>仓库按 apps / services / packages / tools / infra 重组，旧的 portal、server、shared 目录退场；数据、素材与发布目录各自分开，迁移脚本可重复执行并自校验。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-24">10/24</time><h3>香港正式站上线</h3><p>主站整体迁到香港服务器，域名、证书、反向代理和 Cloudflare 隧道一并整理；预览与正式分开，发布有据可查。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-23">10/23</time><h3>会馆账号称号防冒用</h3><p>注册和改名时拦截与官方角色重名的称号，并识别全角、大小写和不可见格式字符等变体，减少误认与冒充。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-22">10/22</time><h3>众生之门手机横屏引导</h3><p>开场与门庭按横屏体验整理，手机竖屏进入时会提示横过来，可尝试全屏横屏，也能随时切回竖屏继续使用。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-22">10/22</time><h3>会馆角色档案与轻量图库</h3><p>公开角色登记卡可以原位修改，官方角色与同人作品各归其位；图库列表优先加载轻量 WebP 预览，原图访问收紧到获准的查看方式。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-21">10/21</time><h3>项目支持入口</h3><p>联系与鸣谢页加入 PayPal 项目赞助按钮，让想支持项目的朋友多一个方便的选择。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-10-21">10/21</time><h3>统一的按钮、输入框与弹窗</h3><p>会馆和众生之门共用的界面组件库整理了一遍：按钮、输入框、确认弹窗补齐悬停、按下、键盘焦点和加载状态，手机上的点按区域加大到 44px，文字对比度提高，弹窗可以用键盘操作；设计系统里新增了一页带实时演示的组件库。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-20">10/20</time><h3>画廊、小游戏与双服务器</h3><p>修复会馆展示页和小游戏入口的访问问题，节气画廊增加账号互动与轻量 WebP 预览，并完善香港正式站与本机预览的发布管理；游客保存提醒也接入会馆登录态和众生之门建档流程。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-19">10/19</time><h3>众生之门共享进度</h3><p>把重生之门和灵质修行接入同一角色、卡牌目录与进度账本，补齐战败掉落、同行者受伤与复原等流程；游戏资源改为本站加载，并修复相关存档与结算问题。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-19">10/19 晚</time><h3>众生之门 · 共同旅途</h3><p>手记成为众生之门的主界面：入世历练、重生之门和新加入的灵质修行共用同一份角色名册、灵卡目录和进度账本，重生之门的结算会回到公共资源里；修好灵质空间悟得词条时的报错，卡牌动效也改为从本站加载。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-10-19">10/19</time><h3>入世历练可以重玩</h3><p>战败也会带回掉落，同行者会受伤甚至陨落，5 小时后复活；打完可以直接走向重生之门。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-19">10/19 早</time><h3>扛住注册高峰</h3><p>注册高峰时服务器不再排队卡住，门户空转占满 CPU 的情况被压住；随后主站整体交给香港服务器承载。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-18">10/18</time><h3>发布可见性与连接稳定</h3><p>修复发布后浏览器继续使用旧版模块资源的问题，也处理了连接重置后服务空转占满 CPU 的情况；会馆共创画廊和对应的安全修缮同步完成。</p></li>
+            <li data-crew="claude"><time class="history-date" datetime="2026-10-18">10/18</time><h3>顶栏与时间线小伙伴</h3><p>主站顶部导航换成轻薄磨砂玻璃；时间线旁住进三只陪项目长大的 AI 小精灵——Qwen 水豚、Codex 终端小机器人和像素 Claude，每个节点都标出是谁一起走过的。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-17">10/17 深夜 → 10/18</time><h3>会馆共创与夜间修缮</h3><p>西木会馆加入编辑码、荣誉长老 / 妖王称号与审核，官方角色下多了同人画廊，可以点赞和评论，点赞收藏也有了小动效；头像裁剪偏移修正，保存时图片并行上传；修好发布后旧页面被缓存、服务器空转占满 CPU 的问题，并完成新一轮安全加固。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-17">10/17 傍晚</time><h3>一条导航连起三站</h3><p>节气画廊、西木会馆和众生之门共用同一条顶部导航，带在线状态、语言和账号，加载改为就地显示；品牌标重画成红绿蓝三颗像素小球；入世历练换成一扇森林大门，悬停播放战斗与地图，重生之门作为「爬塔篇」并入其中；新形象可以从开场完整走一遍。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-17">10/17 下午</time><h3>众生之门 · 门庭与形象</h3><p>门庭按卡牌双门（入世历练 × 重生之门，准备合流）、省省海滩射击、聚灵依次重排，每扇门换成游戏实拍画面，悬停展开演示与介绍；玩家形象支持多开与删除，种族分为人类 / 妖精 / 其他 → 种族 → 细分，并可写备注；返回门庭不再重复播放开场动画；电脑与手机的导航和布局一并整理。</p></li>
+            <li data-crew="codex claude"><time class="history-date" datetime="2026-10-17">10/17 午</time><h3>账号、存档与安全</h3><p>云存档改为跟着账号走，旧存档只按可靠线索认领、认不出的先封存不乱分；站点安全分几轮加固，后台权限、公开列表和反爬观察都收紧了一圈；生命之树 OZtree 试验页先在本机试挂。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-16">10/16</time><h3>画廊节奏与可读性</h3><p>调整画廊默认过渡、停留和自动播放速度，并为自定义设置加上轻薄磨砂底层，让节气图背景更鲜艳时也能看清控件。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-10-01">10/1</time><h3>灵体互动</h3><p>完成灵体互动联机版。</p></li>
+            <li data-crew="codex"><time class="history-date" datetime="2026-09-15">9/15</time><h3>项目整理</h3><p>优化项目文件与目录。</p></li>
+            <li data-crew="codex" data-relay="qwen"><time class="history-date" datetime="2026-08-30">8/30</time><h3>灵境会馆</h3><p>完成经营模拟游戏。</p></li>
+            <li data-crew="qwen codex"><time class="history-date" datetime="2026-08-23">8/23</time><h3>肉鸽卡牌游戏</h3><p>完成重生之门肉鸽卡牌游戏。</p></li>
+            <li data-crew="qwen codex"><time class="history-date" datetime="2026-08-18">8/18</time><h3>聚灵小游戏</h3><p>完成聚灵小游戏。</p></li>
+            <li><time class="history-date" datetime="2026-08-12">8/12</time><h3>同人角色画廊</h3><p>完成同人角色画廊。</p></li>
+            <li><time class="history-date" datetime="2026-08-08">8/8</time><h3>人物关系图谱</h3><p>完成官方角色关系图谱。</p></li>
+            <li><time class="history-date" datetime="2026-07-10">7/10</time><h3>官方角色图鉴</h3><p>完成官方角色画廊图鉴的初级编汇。</p></li>
+          </ol>
+          <a class="history-more" href="#history-all" hidden>展开完整时间轴 ↑</a>
+        </section>
 
-      <section class="join-feature" aria-label="一起来会馆折腾吧">
-        <div class="project-support project-support--feature" id="join-us">
-          <h3>一起来会馆折腾吧</h3>
-          <p>如果你也喜欢《罗小黑战记》，刚好喜欢画画、做像素、做网页或小游戏，或者只是常常冒出一些奇怪但有趣的点子，都欢迎来一起玩、一起做。这里不是工作室，也没有必须完成的进度，更像一群同好在会馆里慢慢搭一扇「众生之门」。</p>
-          <p>眼下最想遇到会画画的朋友：角色头像、卡面、场景、像素小人、界面图标，哪怕只画一张也很好。不画画也一样欢迎——做 UI 或动效、写网页和小游戏、整理设定和世界观、帮忙试玩找 bug、随口提个想法，都是在一起建这个地方。</p>
-          <p>这是一个长期、慢慢做的同人项目，代码也在一点点开源（主站画廊已经公开）。不用勉强自己，按自己的节奏来就好；被采用的作品和想法会在对应页面联合署名，并一直留在这一页的鸣谢里。想聊聊的话，微信、QQ 私信或者来 QQ 群 878029597 打个招呼就行。</p>
+        <aside class="hall-margin">
+          <section id="next-stage" aria-labelledby="next-title">
+            <p class="connections-eyebrow">UP NEXT</p>
+            <h2 id="next-title">下一阶段目标</h2>
+            <ol class="hall-goals">
+              <li data-goal="welcome"><h3>让第一份共创有着落</h3><p>和各组整理适合新人的小任务，写清交给谁、怎样算完成，再把采用的作品和署名一起放回会馆。</p></li>
+              <li data-goal="character"><h3>从一张设表走到朋友身边</h3><p>把登记、捏人、试穿和串门连起来。希望两位馆友能带着自己的形象相遇，离开再回来也认得彼此。</p></li>
+              <li data-goal="travel"><h3>带一尾鱼去龙游</h3><p>沿西木、青岚、龙游走一趟，试清楚灵境里养的鱼如何放回公共水域，也把沿途的引导补齐。</p></li>
+              <li data-goal="mobile"><h3>手机上也能从容逛完</h3><p>找不同机型实测第一次进馆、翻画廊、看地图和点小黑，逐个处理等待太久、按钮被遮住的问题。</p></li>
+            </ol>
+            <a class="hall-link" href="#join-us">选一件想一起做的事 ↘</a>
+          </section>
+          <div class="history-companions" data-companions aria-label="陪项目一起长大的 AI 协作精灵"></div>
+        </aside>
+      </div>
+
+      <section class="join-feature" id="join-us" aria-labelledby="join-title">
+        <p class="connections-eyebrow">CO-CREATION</p>
+        <h2 id="join-title">西木会馆共创组招募</h2>
+        <p class="join-lead">喜欢《罗小黑战记》，想给会馆添点什么？可以只画一张卡、写一句对白，或带朋友把一条路线走完。愿意长期一起做，也欢迎留下来。</p>
+        <a class="hall-link join-jump" href="#join-contact">直接查看入群方式 ↓</a>
+        <dl class="join-roles">
+          <div><dt>美术与设计</dt><dd>画一张角色头像、试穿草图，或帮人设登记页排一次手机版。</dd></div>
+          <div><dt>三维、动画与特效</dt><dd>做一件能摆进会馆的道具，或给小人加一个招呼客人的动作。</dd></div>
+          <div><dt>文案与设定</dt><dd>为一座会馆补一段有出处的介绍，写一场初次见面的对话。</dd></div>
+          <div><dt>音乐、音效与配音</dt><dd>试录一句迎客词，或给龙游码头找一组有远近的水声。</dd></div>
+          <div><dt>玩法、数值与开发</dt><dd>试着调一张灵卡，设计一次小遭遇，或修好一个网页交互。</dd></div>
+          <div><dt>试玩、审核与运营</dt><dd>用手机走完一次投稿，记下卡住的步骤，或帮忙核对立绘出处。</dd></div>
+        </dl>
+        <div class="join-letter">
+          <div>
+            <h3>来打个招呼</h3>
+            <p>进群后可以这样介绍自己，也可以直接私信佳霖。</p>
+            <blockquote>“你好，我叫小溪，想帮忙试玩。周末能用安卓手机走一遍地图，顺便把卡住的地方录下来。”</blockquote>
+            <p>这是非官方、非商业的同人共创，按自己的节奏参与。共创组坚持人工创作，不使用生成式 AI 参与创作。请说明素材来源和授权。采用前会和你确认署名方式，作品和想法会记在对应页面和这里的鸣谢里。</p>
+          </div>
+          <div class="join-contact" id="join-contact">
+            <a class="hall-action" href="https://blid.top/xmhg" target="_blank" rel="noopener noreferrer">加入会馆 QQ 群 <span aria-hidden="true">↗</span></a>
+            <span>群号 <strong id="hall-group">878029597</strong> <button type="button" data-copy-group hidden>复制群号</button></span>
+            <a class="hall-link" href="#contact">微信或 QQ 私信佳霖 ↓</a>
+            <a class="hall-link" href="#contact" data-site-service="huiguan" data-site-path="/fan.html#coTitle">申请画廊审核员或编辑 ↗</a>
+          </div>
         </div>
       </section>
 
@@ -327,7 +417,10 @@
           data-connections-neighbors
           aria-live="polite"
         >
-          <p class="connections-loading">正在整理友站……</p>
+          <a class="neighbor-card neighbor-card--text-only" href="#project-history" data-site-service="huiguan" data-site-path="/project.html">
+            <span><span class="neighbor-card__name">西木会馆与众生之门</span><span class="neighbor-card__description">去会馆登记人设，或从门庭挑一场游戏。</span></span>
+            <span class="neighbor-card__arrow">↗</span>
+          </a>
         </div>
       </section>
 
@@ -342,9 +435,7 @@
             感谢这段时间帮我一起折腾网站、会馆和设表系统的大家。
           </p>
         </header>
-        <div class="thanks-list" data-connections-thanks aria-live="polite">
-          <p class="connections-loading">正在整理鸣谢……</p>
-        </div>
+        <div class="thanks-list" data-connections-thanks aria-live="polite"></div>
         <div class="thanks-groups">
           <section class="thanks-group" aria-labelledby="thanks-g-tech">
             <header class="thanks-group__head">
@@ -388,6 +479,16 @@
               <p>画面、角色与日常运营，都有他们的参与。</p>
             </header>
             <div class="special-thanks">
+              <article class="special-thanks__item" id="thanks-songxingxing" data-initial="宋">
+                <p class="project-credit__role">西木会馆标志</p>
+                <h4>宋星星</h4>
+                <p>为会馆原创设计标志，授权西木会馆项目组使用。</p>
+              </article>
+              <article class="special-thanks__item" id="thanks-yilu" data-initial="奕">
+                <p class="project-credit__role">小黑桌宠</p>
+                <h4>奕潞</h4>
+                <p><a href="https://xhslink.com/o/2UamnJ5amFu" target="_blank" rel="noopener noreferrer">小黑桌宠原作 ↗</a></p>
+              </article>
               <article class="special-thanks__item" id="thanks-mingshisan" data-initial="明">
                 <p class="project-credit__role">运营兼美术组</p>
                 <h4>明十三</h4>
@@ -427,6 +528,11 @@
               <p>一路陪着项目，动手改过东西，也帮忙挑过毛病的人。</p>
             </header>
             <div class="special-thanks">
+              <article class="special-thanks__item" id="thanks-dongdong" data-initial="年">
+                <p class="project-credit__role">门庭试玩游戏</p>
+                <h4>年年今天也在补坑中</h4>
+                <p><a href="https://github.com/PangKuma/dongdong-rescue" target="_blank" rel="noopener noreferrer">《冬冬拯救行动》源码 ↗</a></p>
+              </article>
               <article class="special-thanks__item" id="thanks-tiancai" data-initial="甜">
                 <p class="project-credit__role">陪伴项目 · 馆长的徒弟</p>
                 <h4>甜菜菜菜</h4>
@@ -590,7 +696,7 @@
       <span>© 2026 Iridescently</span>
     </footer>
 
-    <script type="module" src="./scripts/connections.js?v=20261027z"></script>
+    <script type="module" src="./scripts/connections.js?v=20261229a"></script>
     <script type="module" src="./scripts/creators-directory.js?v=20261122b"></script>
   </body>
 </html>
