@@ -24,6 +24,9 @@ h1 small{font-size:var(--qc-fs-sm);color:var(--qc-dim);margin-left:10px;letter-s
 .qc-hint{line-height:1.6;margin-top:6px}
 .qc-err{min-height:18px;margin-top:var(--qc-sp-2)}
 #creator-profile{scroll-margin-top:96px}
+[data-creator-identity][hidden]{display:none}
+[data-creator-identity] a{color:var(--qc-accent);text-underline-offset:3px}
+.row bdi{min-width:0;overflow-wrap:anywhere}
 .creator-profile-preview{margin-top:12px;padding:10px;border:1px solid var(--qc-border);border-radius:var(--qc-r-md);overflow-wrap:anywhere}
 .creator-profile-preview :is(h3,h4){font-size:var(--qc-fs-base);margin:0 0 4px}
 .creator-profile-preview h4{margin-top:10px}
@@ -69,7 +72,7 @@ input[type=color]{width:42px;height:var(--qc-tap);border:1px solid var(--qc-bord
 </div>
 <script src="/image-upload.js?v=20261027z"></script>
 <script src="/avatar-cropper.js?v=20261027z"></script>
-<script src="/creator-profile.js?v=20261223"></script>
+<script src="/creator-profile.js?v=20261230bind"></script>
 <script>
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const roleName={executor:'执行者',elder:'长老',admin:'管理员'};
@@ -165,14 +168,16 @@ function render(u,emailState,justVerified){
     </div>
     <div class="qc-card">
       <h2 class="qc-h2">身份信息</h2>
+      ${u.kind==='local'&&u.username?'<div class="row"><span class="k">站内用户名</span><bdi>'+esc(u.username)+'</bdi></div>':''}
       <div class="row"><span class="k">昵称</span><span>${esc(u.nickname||u.username)}</span></div>
       <div class="row"><span class="k">账号类型</span><span>${u.kind==='local'?'站内账号':'统一账号'}</span></div>
       <div class="row"><span class="k">会馆身份</span><span class="qc-tag ${isAdmin?'qc-tag--gold':isElder?'qc-tag--accent':''}">${roleName[u.role]||'执行者'}</span></div>
       <div class="row"><span class="k">编辑权限</span><span class="qc-tag ${isScribe?'qc-tag--accent':''}">${isScribe?'编辑（可直接修订设定）':'无'}</span></div>
+      <div class="row" data-creator-identity hidden><span class="k">共创身份</span><a href="#creator-profile"></a></div>
     </div>
     <section class="qc-card" id="creator-profile" hidden aria-labelledby="creator-profile-title">
       <h2 class="qc-h2" id="creator-profile-title">我的共创档案</h2>
-      <p class="qc-hint">共创身份由会馆维护，与管理员、长老等会馆权限无关。你可以决定公开哪些资料。</p>
+      <p class="qc-hint">绑定共创身份不会改变会馆权限或 LAB 资格。是否公开档案由你决定。</p>
       <div data-creator-account><p class="qc-hint" role="status">正在读取共创档案…</p></div>
     </section>
     <div class="qc-card">
