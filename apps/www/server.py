@@ -192,8 +192,12 @@ class Handler(BaseStaticHandler):
     def _site_config_json(self, name):
         """Homepage link lists may name another root's host; readers stay on the root they came from."""
         try:
-            with open(_site_config_path(name), encoding="utf-8") as stream:
-                data = json.load(stream)
+            try:
+                raw = Path(_site_config_path(name)).read_text(encoding="utf-8")
+            except FileNotFoundError:
+                # Read-only defaults until the first admin save. Empty or broken overrides never use the seed.
+                raw = (Path(STATIC_DIR) / name).read_text(encoding="utf-8")
+            data = json.loads(raw)
         except (OSError, ValueError):
             self.send_error(404)
             return
@@ -215,7 +219,8 @@ class Handler(BaseStaticHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _is_admin(self, user):
         if not user or not user.get("uid") or not user.get("kind"):
@@ -302,6 +307,8 @@ class Handler(BaseStaticHandler):
         if self._legacy_redirect():
             return
         path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        if path in ("/links.json", "/thanks.json"):
+            return self._site_config_json(path.lstrip("/"))
         if path.startswith("/assets/homepage/gallery-files/"):
             self.send_error(404)
             return

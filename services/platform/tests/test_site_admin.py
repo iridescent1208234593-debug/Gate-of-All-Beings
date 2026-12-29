@@ -236,6 +236,37 @@ class UidReuseTest(unittest.TestCase):
 
 
 class EndpointTest(unittest.TestCase):
+    def test_connections_defaults_and_admin_overrides(self):
+        directory = DATA / "homepage" / "config"
+        with Server() as server:
+            for name, payload, expected in (
+                ("links", {"items": []}, []),
+                ("thanks", {"sections": []}, {"sections": []}),
+            ):
+                path = f"/{name}.json"
+                saved = directory / f"{name}.json"
+                self.addCleanup(saved.unlink, missing_ok=True)
+                status, data = server.request(path)
+                self.assertEqual(status, 200)
+                self.assertTrue(data if name == "links" else data["sections"])
+                self.assertFalse(saved.exists())
+                with urllib.request.urlopen(urllib.request.Request(server.base + path, method="HEAD")) as response:
+                    self.assertEqual(response.status, 200)
+                    length = len(json.dumps(data, ensure_ascii=False).encode())
+                    self.assertEqual(int(response.headers["Content-Length"]), length)
+                    self.assertEqual(response.read(), b"")
+
+                # An explicitly cleared list must stay empty, even on a fresh install.
+                status, _ = server.request(f"/api/admin/{name}", token("local", "7"), payload)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), expected)
+                self.assertEqual(server.request(path), (200, expected))
+                saved.write_text("{", encoding="utf-8")
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(server.base + path)
+                self.assertEqual(error.exception.code, 404)
+                error.exception.close()
+
     def test_sso_user_reports_admin_from_server_check(self):
         with Server() as server:
             # Since 2026-10-27 (live on HK) usso/local 1 are owner accounts too, and an active
