@@ -80,9 +80,8 @@ const host = document.querySelector("[data-companions]");
 const track = document.querySelector(".history-track");
 
 if (host && track) {
-  const items = [...track.querySelectorAll("li[data-crew]")];
+  const items = [...track.querySelectorAll("li[data-crew]")].reverse();
   const byId = Object.fromEntries(PETS.map((pet) => [pet.id, pet]));
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const row = document.createElement("div");
   row.className = "companions__row";
@@ -141,7 +140,7 @@ if (host && track) {
       // Walk the track to the first node this companion joined.
       const first = items.find((item) => item.dataset.crew.split(" ").includes(pet.id));
       if (first) {
-        track.scrollTo({ left: first.offsetLeft - track.offsetLeft - 8, behavior: reduceMotion.matches ? "auto" : "smooth" });
+        track.dispatchEvent(new CustomEvent("history-reveal", { detail: first }));
       }
     });
     row.append(button);
@@ -160,7 +159,7 @@ if (host && track) {
       crew.classList.add("history-crew--together");
     }
     for (const id of ids) crew.append(dot(id));
-    item.prepend(crew);
+    item.querySelector(".history-date").append(crew);
     const names = ids.map((id) => byId[id].name).join(" × ");
     item.title = item.dataset.relay ? `${byId[item.dataset.relay].name} 把接力棒交给 ${names}` : `同行：${names}`;
     item.addEventListener("pointerenter", () => {

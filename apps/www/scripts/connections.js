@@ -1,6 +1,77 @@
 import "./brand-interaction.js";
 import "./site-navigation.js";
-import "./companions.js";
+import "./companions.js?v=20261229a";
+
+// The static list is newest first, and remains readable without JavaScript.
+function initHistory() {
+  const track = document.querySelector(".history-track");
+  const nav = document.querySelector(".history-months");
+  const status = document.querySelector(".history-count");
+  const more = document.querySelector(".history-more");
+  const entries = [...track.children];
+  const month = (entry) => entry.querySelector("time").dateTime.slice(0, 7);
+  const months = [...new Set(entries.map(month))];
+  const manyYears = months[0].slice(0, 4) !== months.at(-1).slice(0, 4);
+  const links = new Map();
+  for (const key of ["recent", ...months, "all"]) {
+    const label = key === "recent" ? "最近" : key === "all" ? "全部"
+      : manyYears ? key.replace("-", ".") : Number(key.slice(5)) + "月";
+    const link = document.createElement("a");
+    link.textContent = label;
+    link.id = "history-" + key;
+    link.href = "#" + link.id;
+    links.set(key, link);
+    nav.append(link);
+  }
+  nav.hidden = false;
+
+  function select(key) {
+    for (const [name, link] of links) {
+      if (key === name) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+    let count = 0;
+    entries.forEach((entry, index) => {
+      entry.hidden = key === "recent" ? index >= 6 : key !== "all" && month(entry) !== key;
+      if (!entry.hidden) count++;
+    });
+    const year = manyYears ? "" : months[0].slice(0, 4) + " 年 · ";
+    status.textContent = year + (key === "recent" ? "共 " + entries.length : count) + " 条";
+    more.hidden = key === "recent" && count === entries.length;
+    more.href = key === "all" ? "#history-recent" : "#history-all";
+    more.textContent = key === "all" ? "回到最近记录 ↑" : "展开完整时间轴 ↑";
+  }
+  function followHash() {
+    const key = location.hash.replace(/^#history-/, "");
+    if (location.hash.startsWith("#history-") && links.has(key)) select(key);
+    else if (!location.hash || location.hash === "#project-history") select("recent");
+  }
+  select("recent");
+  if (location.hash.startsWith("#history-")) followHash();
+  window.addEventListener("hashchange", followHash);
+  track.addEventListener("history-reveal", ({ detail: entry }) => {
+    const link = links.get(month(entry));
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+    select(month(entry));
+    entry.tabIndex = -1;
+    entry.focus({ preventScroll: true });
+    entry.scrollIntoView({ block: "center" });
+  });
+}
+
+initHistory();
+const copyGroup = document.querySelector("[data-copy-group]");
+copyGroup.hidden = false;
+copyGroup.addEventListener("click", async () => {
+  const group = document.querySelector("#hall-group");
+  try {
+    await navigator.clipboard.writeText(group.textContent.trim());
+    copyGroup.textContent = "已复制";
+  } catch {
+    window.getSelection()?.selectAllChildren(group);
+    copyGroup.textContent = "请手动复制";
+  }
+});
 
 const neighbors = document.querySelector("[data-connections-neighbors]");
 const thanks = document.querySelector("[data-connections-thanks]");
@@ -191,11 +262,7 @@ async function loadContent() {
   if (linksResult.status === "fulfilled" && Array.isArray(linksResult.value)) {
     neighborItems = linksResult.value;
     renderNeighbors();
-  } else {
-    neighbors.replaceChildren(
-      node("p", "connections-empty", "友站暂时无法载入，请稍后再试。"),
-    );
-  }
+  } // Keep the public static links when the optional list is unavailable.
 
   if (
     thanksResult.status === "fulfilled" &&
@@ -203,11 +270,7 @@ async function loadContent() {
   ) {
     thanksData = thanksResult.value;
     renderThanks();
-  } else {
-    thanks.replaceChildren(
-      node("p", "connections-empty", "鸣谢暂时无法载入，请稍后再试。"),
-    );
-  }
+  } // The hand-written credits below are always available.
 }
 
 async function save(path, payload) {
