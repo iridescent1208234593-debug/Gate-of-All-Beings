@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'fan.html'), 'utf8');
 const ids = [
   'reviewDesk', 'reviewQueueTab', 'reviewStatsTab', 'reviewQueuePanel', 'reviewStatsPanel',
-  'myStatsPeriod', 'myStatsRefresh', 'myStatsStatus', 'myStatsLabelTotal', 'myStatsTotal',
+  'myStatsPeriod', 'myStatsRefresh', 'myStatsStatus', 'myStatsToday', 'myStatsLabelTotal', 'myStatsTotal',
   'myStatsApprove', 'myStatsReject', 'myStatsRate', 'myStatsBar', 'myStatsBarApprove',
   'myStatsSummary', 'myStatsSince', 'reviewRefresh',
 ];
@@ -67,6 +67,7 @@ vm.runInContext(`var reviewDeskView = 'queue';\n${syncSrc}\n${statsSrc}`, contex
   releaseStats();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(elements.myStatsTotal.textContent, '10');
+  assert.equal(elements.myStatsToday.textContent, '2');
   assert.equal(elements.myStatsApprove.textContent, '6');
   assert.equal(elements.myStatsReject.textContent, '4');
   assert.equal(elements.myStatsRate.textContent, '60.0%');
@@ -85,10 +86,11 @@ vm.runInContext(`var reviewDeskView = 'queue';\n${syncSrc}\n${statsSrc}`, contex
   assert.equal(statsRequests.length, 2, 'only one in-flight stats request while busy');
   assert.equal(elements.myStatsRefresh.disabled, true);
   responses.push({ period: '7d', review_count: 0, approve_count: 0, reject_count: 0, approve_rate: null, card_count: 0,
-    tracked_since: null, today: { review_count: 0, approve_count: 0, reject_count: 0 } });
+    tracked_since: null, today: { review_count: 2, approve_count: 1, reject_count: 1 } });
   releaseStats();
   await Promise.all([p1, p2]);
   assert.equal(elements.myStatsLabelTotal.textContent, '近 7 天审核');
+  assert.equal(elements.myStatsToday.textContent, '2', 'today card stays today-only even when range changes');
   assert.equal(elements.myStatsRate.textContent, '—', 'zero decisions renders dash, not 0%');
   assert.equal(elements.myStatsBar.hidden, true);
   assert.equal(elements.myStatsRefresh.disabled, false);

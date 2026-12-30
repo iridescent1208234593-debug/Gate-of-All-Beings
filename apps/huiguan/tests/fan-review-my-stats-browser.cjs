@@ -83,6 +83,7 @@ async function run(browser) {
 
     await a.locator('#reviewStatsTab').click();
     await a.waitForFunction(() => document.querySelector('#myStatsTotal').textContent === '2');
+    assert.equal(await a.locator('#myStatsToday').textContent(), '2');
     assert.equal(await a.locator('#myStatsApprove').textContent(), '1');
     assert.equal(await a.locator('#myStatsReject').textContent(), '1');
     assert.equal(await a.locator('#myStatsRate').textContent(), '50.0%');
