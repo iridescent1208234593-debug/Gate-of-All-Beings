@@ -33,6 +33,16 @@
 - 审核员仅通过原审核队列得到 `public_review_counts` 参考汇总；最终审批仍用原接口。关停、撤回、稿件版本变更、通过、退回或删除均移除轮次与票。重新开启是全新轮次，旧页面不得提交到新一轮。
 - 新增两张专用表和清理触发器，不回填旧稿或旧票。版本回退不需要删除这两张表。生产启用前在隔离环境核对未登录访问、审核员权限、撤回与图片缓存。
 
+## 审核员个人统计
+
+- 新增只追加表 `fan_review_decisions(id, card_id, actor_kind, actor_uid, action, previous_status, review_kind, created_at)`，索引 `idx_fan_review_decisions_actor(actor_kind, actor_uid, id)`。由 `services/platform/fan_review_stats.py` 建表与聚合。
+- 为什么不用旧表：`fan_characters` 只保留最后一次审核结果；`fan_history_events` 按既有契约不记录配色海报事件，也不保存审核当下的分类 `review_kind`。个人统计要求海报与改标 AI 的当次决定都能准确计入，因此不复用这两张表冒充全量。
+- 写入时机：只在 `POST /api/fan/review/decide` 的同一个写事务里插入一行，与 `fan_characters` 状态更新同时提交或回滚。401/403（含自审禁止）、400（缺退回理由等）、404、409（版本变化或并发抢审失败）不产生记录。配色海报照常写入本表，**不**写入 `fan_history_snapshots`。
+- 接口：`GET /api/fan/review/my-stats?period=all|today|7d|30d`（支持 `/api/huiguan/...` 前缀），权限沿用 `_require_fan_reviewer()`（同人审核员、长老、管理员）。服务端只取当前会话 `(ident.kind, ident.uid)` 查询，忽略任何外部传入的 uid/kind 参数。`period` 非法返回 400 `invalid_period`。
+- 口径：`review_count` = 通过决定数 + 退回决定数；同一张稿先退后过计 2 次，去重稿件数另以 `card_count` 返回。`approve_rate` 为通过占比 0–1 小数（保留 4 位），无决定时为 `null`（界面显示 `—`）。`today` 以本地时区零点起算。
+- 迁移与兼容：启动时 `CREATE TABLE IF NOT EXISTS` + 建索引，**不回填历史审核**；界面明示统计起点（本人最早记录日期）。新增表不影响旧接口、旧存档或旧客户端。
+- 回滚：回退代码即可，旧代码忽略 `fan_review_decisions` 表并继续正常工作；不需要删表或回写数据。旧代码运行期间的审核决定不会写入本表，重新升级后**不回填、不伪造**这段空档，只从再次升级后的新审核决定继续累计。
+
 ## 上线检查与回退
 
 变更随会馆启动创建新增表、索引、公开时间列和触发器，不批量改写旧卡或旧票。先在已验证的隔离版复跑同人历史与排序，核验普通访客、作者与管理员权限，以及同一张卡重新公开后 ID 和点赞不变。使用已验证可恢复的 SQLite 备份；必要时回退旧代码，保留新增表和期间有效的记录，不用旧整库覆盖后来写入。若旧代码继续使用同一数据库，新增时间触发器会保留，须在隔离回退演练中核验预期。不得据此执行线上操作。

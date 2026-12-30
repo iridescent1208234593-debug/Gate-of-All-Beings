@@ -55,6 +55,7 @@ import legal_consent
 import onboarding_progress
 import fan_gallery_history
 import fan_public_review
+import fan_review_stats
 import creator_directory
 import lab_account_broker
 
@@ -694,6 +695,7 @@ def init_user_db():
                 conn.execute(f"ALTER TABLE fan_characters ADD COLUMN {col} {decl}")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_fan_characters_review ON fan_characters(is_public, review_status)")
         fan_public_review.init_schema(conn, FAN_REVIEW_VERSION_FIELDS)
+        fan_review_stats.init_schema(conn)
         # Record the transition, never a generic edit time. Existing cards are not rewritten.
         if "published_at" not in fan_cols:
             conn.execute("ALTER TABLE fan_characters ADD COLUMN published_at TEXT")
@@ -2386,6 +2388,8 @@ class Handler(BaseStaticHandler):
             return self._api_fan_review_queue(qs)
         if path == "/api/fan/review/preview":
             return self._api_fan_review_preview(qs)
+        if path == "/api/fan/review/my-stats":
+            return self._api_fan_review_my_stats(qs)
         if path == "/api/fan/public-review":
             return self._api_fan_public_review(qs)
         if path == "/api/fan/public-review/image":
@@ -6990,6 +6994,22 @@ class Handler(BaseStaticHandler):
             characters.append(item)
         self._json(200, {"characters": characters, "total": total, "counts": counts})
 
+    def _api_fan_review_my_stats(self, qs):
+        """当前登录审核员自己的审核决定统计；不接收任何指定他人账号的参数。"""
+        ident = self._require_fan_reviewer()
+        if not ident:
+            return
+        period = _first(qs, "period") or "all"
+        if period not in fan_review_stats.PERIODS:
+            self._json(400, {"error": "统计周期无效", "code": "invalid_period"}); return
+        conn = db()
+        try:
+            conn.execute("BEGIN")
+            data = fan_review_stats.stats_for(conn, ident, period)
+        finally:
+            conn.close()
+        self._json(200, data)
+
     def _api_fan_review_preview(self, qs):
         if not self._require_fan_reviewer():
             return
@@ -7064,10 +7084,16 @@ class Handler(BaseStaticHandler):
                         self._json(403, {"code": FAN_SELF_REVIEW_CODE,
                                          "error": FAN_SELF_REVIEW_ERROR}); return
                     status = "approved" if decision == "approve" else "rejected"
+                    decided_at = now_iso()
+                    effective_art = art if art is not None else row["art_source"]
+                    fan_review_stats.record(
+                        conn, ident, fid, "review_" + decision, row["review_status"],
+                        fan_review_kind({"type": row["type"], "image_data": row["image_data"], "art_source": effective_art}),
+                        decided_at)
                     conn.execute(
                         "UPDATE fan_characters SET review_status=?, review_note=?, reviewed_by=?, reviewed_at=?, "
                         "art_source=COALESCE(?, art_source) WHERE id=?",
-                        (status, "" if status == "approved" else note, f"{ident['kind']}:{ident['uid']}", now_iso(), art, fid))
+                        (status, "" if status == "approved" else note, f"{ident['kind']}:{ident['uid']}", decided_at, art, fid))
                     if row["type"] != "配色海报":
                         approved_row = fan_gallery_history.load(conn, fid)
                         digest = fan_approval_content_digest(store, approved_row) if decision == "approve" else None
