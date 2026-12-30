@@ -5,6 +5,8 @@ does not record poster decisions or the kind that was reviewed at the time.
 This table records every successful reviewer decision (including posters) in
 the same transaction as the card update, so personal totals never count failed
 or rolled-back attempts and never disappear when cards are removed.
+Read-only aggregation also includes attributable, successful history events.
+It never synthesizes ledger rows or infers a decision from a card's state.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -51,13 +53,46 @@ def period_start(period, now=None):
     return start.isoformat(timespec="seconds")
 
 
-def _query_aggregate(conn, actor_key, start=None):
-    where = "actor_kind=? AND actor_uid=?"
-    params = list(actor_key)
-    if start is not None:
-        where += " AND julianday(created_at) >= julianday(?)"
-        params.append(start)
-    row = conn.execute(f"{_AGGREGATE_SQL} FROM fan_review_decisions WHERE {where}", params).fetchone()
+# Ordinary decisions can occur in both tables. Their timestamps use different
+# clocks/precision, so matching individual entries by time can double-count.
+# Choose ONE source per owner/card/action across all time, before filtering.
+# More rows win; ties keep the ledger. Partial overlaps can undercount by design.
+_STATS_SQL = f"""
+WITH evidence AS (
+    SELECT card_id, action, created_at, 0 AS historical
+    FROM fan_review_decisions
+    WHERE actor_kind=:kind AND actor_uid=:uid
+    UNION ALL
+    SELECT DISTINCT card_id, action, created_at, 1 AS historical
+    FROM fan_history_events
+    WHERE actor_kind=:kind AND actor_uid=:uid
+      AND typeof(card_id)='integer' AND card_id>0
+      AND previous_public=1 AND new_public=1
+      AND previous_status IN ('pending', 'approved', 'rejected')
+      AND ((action='review_approve' AND new_status='approved')
+        OR (action='review_reject' AND new_status='rejected'))
+      -- fan_gallery_history.record writes ISO-8601 UTC, with optional microseconds.
+      AND (substr(created_at,-6)='+00:00' OR substr(created_at,-1)='Z')
+      AND substr(created_at,1,4)>'0000'
+      AND strftime('%Y-%m-%dT%H:%M:%S',substr(created_at,1,19),'+0 days')=substr(created_at,1,19)
+      AND julianday(created_at)<=julianday('now')
+), sources AS (
+    SELECT card_id, action, SUM(historical) > SUM(1 - historical) AS historical
+    FROM evidence GROUP BY card_id, action
+), decisions AS (
+    SELECT card_id, action, created_at, julianday(created_at) AS stamp
+    FROM evidence JOIN sources USING (card_id, action, historical)
+)
+SELECT selected.*, (SELECT created_at FROM decisions ORDER BY stamp, created_at LIMIT 1) AS tracked_since
+FROM (
+    {_AGGREGATE_SQL} FROM decisions WHERE :start IS NULL OR stamp>=julianday(:start)
+) AS selected
+UNION ALL
+{_AGGREGATE_SQL}, NULL FROM decisions WHERE stamp>=julianday(:today)
+"""
+
+
+def _counts(row):
     total = int(row["review_count"] or 0)
     approved = int(row["approve_count"] or 0)
     rejected = int(row["reject_count"] or 0)
@@ -84,17 +119,17 @@ def record(conn, actor, card_id, action, previous_status, review_kind, created_a
 
 def stats_for(conn, actor, period="all"):
     """Return only the requesting reviewer's own aggregates. Never queries by supplied user ids."""
-    start = period_start(period)
-    today_start = period_start("today")
-    actor_key = (str(actor["kind"]), str(actor["uid"]))
-    summary = _query_aggregate(conn, actor_key, start)
-    first = conn.execute(
-        """SELECT MIN(created_at) AS tracked_since FROM fan_review_decisions
-           WHERE actor_kind=? AND actor_uid=?""", actor_key).fetchone()
+    now = datetime.now(timezone.utc)
+    start = period_start(period, now)
+    selected, today = conn.execute(_STATS_SQL, {
+        "kind": str(actor["kind"]), "uid": str(actor["uid"]),
+        "start": start, "today": period_start("today", now),
+    }).fetchall()
+    first = selected["tracked_since"]
     return {
-        **summary,
+        **_counts(selected),
         "period": period,
         "since": start,
-        "tracked_since": first["tracked_since"] if first else None,
-        "today": _query_aggregate(conn, actor_key, today_start),
+        "tracked_since": datetime.fromisoformat(first).astimezone().isoformat() if first else None,
+        "today": _counts(today),
     }

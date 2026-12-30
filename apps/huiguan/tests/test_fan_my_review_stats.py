@@ -164,6 +164,10 @@ class FanMyReviewStatsTest(unittest.TestCase):
         _, _, start = reviewer.call(STATS_URL + "?period=all")
 
         self.assertEqual(self.decide(reviewer, card["id"], "reject")[0], 200)
+        status, _, result = author.call("/api/fan/publish", {"character_codes": ["STAT-REPEAT"]})
+        self.assertEqual(status, 400, result)
+        self.assertEqual(result["issues"][0]["code"], "fan_review_cooldown")
+        self.assertTrue(0 < result["issues"][0]["retry_after"] <= 300)
         # Move the rejected timestamp past the 300s requeue cooldown in the temporary test DB only.
         old_time = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
         conn = sqlite3.connect(self.db_path)
@@ -194,6 +198,68 @@ class FanMyReviewStatsTest(unittest.TestCase):
         self.assertEqual(end["review_count"] - start["review_count"], 2)
         self.assertEqual(end["approve_count"] - start["approve_count"], 1)
         self.assertEqual(end["reject_count"] - start["reject_count"], 1)
+
+    def test_07_only_verified_history_no_double_count_or_backfill(self):
+        reviewer = self.login("elder_user")
+        uid = self.my_uid(reviewer)
+        author = self.login("author_user")
+        card = self.submit_card(author, "STAT-OLD")
+        self.assertEqual(self.decide(reviewer, card["id"], "approve")[0], 200)
+        before = reviewer.call(STATS_URL)[2]
+        self.assertEqual(before["review_count"], 1)
+        old = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
+        last_week = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+        approve, reject = "review_approve", "review_reject"
+        # Same card/action also occurs in the live ledger. Its matching history
+        # timestamp is UTC with microseconds, not the ledger's local seconds.
+        rows = [
+            (card["id"], approve, "approved", old, "local", uid),
+            (card["id"], reject, "rejected", last_week, "local", uid),
+            (900090, approve, "approved", old, "local", uid),  # deleted card
+            (900090, approve, "approved", old, "local", uid),  # exact duplicate
+            (900091, approve, "rejected", old, "local", uid),
+            (900092, reject, "rejected", "unknown", "local", uid),
+            (900098, approve, "approved", "2025-02-30T00:00:00+00:00", "local", uid),
+            (900093, "moderation_reopen", "pending", old, "local", uid),
+            (900094, approve, "approved", old, "qq", uid),
+            (900095, approve, "approved", old, "local", "another"),
+            (900096, approve, "approved", old, "local", ""),
+            (900097, approve, "approved", (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(), "local", uid),
+        ]
+        with sqlite3.connect(self.db_path) as conn:
+            conn.executemany("""INSERT INTO fan_history_events
+                (card_id,action,new_status,created_at,actor_kind,actor_uid,actor_role,actor_name,
+                 previous_status,previous_public,new_public,reason)
+                VALUES (?,?,?,?,?,?,'elder','reviewer','pending',1,1,'test')""", rows)
+        conn.close()
+        for _ in range(2):
+            status, _, result = reviewer.call(STATS_URL)
+            self.assertEqual(status, 200)
+            self.assertEqual((result["review_count"], result["approve_count"], result["reject_count"],
+                              result["card_count"], result["approve_rate"]), (4, 3, 1, 2, 0.75))
+            self.assertEqual(result["today"]["review_count"], 1)
+            self.assertEqual(datetime.fromisoformat(result["tracked_since"]), datetime.fromisoformat(old))
+        week = reviewer.call(STATS_URL + "?period=7d")[2]
+        self.assertEqual((week["review_count"], week["card_count"]), (2, 1))
+        with sqlite3.connect(self.db_path) as conn:
+            self.assertEqual(conn.execute("""SELECT COUNT(*) FROM fan_review_decisions
+                WHERE actor_kind='local' AND actor_uid=?""", (uid,)).fetchone()[0], 1)
+        conn.close()
+
+    def test_cooldown_exempts_approved_and_hand_drawn_cards(self):
+        author = self.login("author_user")
+        reviewer = self.login("reviewer_user")
+        for code, image, art, decision in (
+            ("CD-ART", upload(73), "human", "reject"),
+            ("CD-TEXT", None, None, "approve"),
+            ("CD-AI", upload(74), "ai", "approve"),
+        ):
+            with self.subTest(code=code):
+                card = self.submit_card(author, code, image=image, art=art)
+                self.assertEqual(self.decide(reviewer, card["id"], decision)[0], 200)
+                for public in (False, True):
+                    status, _, result = author.call("/api/fan/toggle", {"id": card["id"], "is_public": public})
+                    self.assertEqual(status, 200, result)
 
     def test_04_art_correction_and_poster_recorded_without_snapshot(self):
         author = self.login("author_user")

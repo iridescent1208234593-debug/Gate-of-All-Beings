@@ -176,14 +176,12 @@ button{font-family:inherit}
 .review-stats-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px;color:var(--dim)}
 .review-stats-toolbar select{min-height:36px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--paper);color:var(--text);font:inherit}
 .review-stats-toolbar button:focus-visible,.review-stats-toolbar select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.review-stats-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.review-stats-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .review-stat-card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:4px;min-width:0}
 .review-stat-card span{font-size:12px;color:var(--dim)}
 .review-stat-card strong{font-size:24px;line-height:1.25;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.review-stats-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;display:flex}
-.review-stats-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.review-stats-divider{height:8px;border-radius:999px;background:var(--accent)}
 .review-stats-note{font-size:12px;color:var(--dim);line-height:1.7}
-@media(max-width:900px) and (min-width:641px){.review-stats-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.review-stats-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .public-review-card{padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);min-width:0}
 .public-review-card .review-ops{margin-top:8px}
@@ -233,7 +231,7 @@ button{font-family:inherit}
   .co-card{flex-direction:row;align-items:center;justify-content:space-between}
   .co-card .co-act{align-self:center;white-space:nowrap}
 }
-@media(prefers-reduced-motion:reduce){.card,.folio,.card-figure img,.review-desk-tab,.review-stats-bar i{transition:none}}
+@media(prefers-reduced-motion:reduce){.card,.folio,.card-figure img,.review-desk-tab{transition:none}}
 </style>
 <link rel="stylesheet" href="/legal.css?v=20261106">
 <link rel="stylesheet" href="/shared/shared-ui/lingxi.css?v=20261125a">
@@ -374,19 +372,19 @@ button{font-family:inherit}
     <div id="reviewStatsPanel" class="review-stats-panel" role="tabpanel" aria-labelledby="reviewStatsTab" hidden>
       <div class="review-stats-toolbar">
         <label>统计范围 <select id="myStatsPeriod">
-          <option value="all">累计</option><option value="7d">近 7 天</option><option value="30d">近 30 天</option>
+          <option value="all">累计</option><option value="today">今日</option>
+          <option value="7d">近 7 天</option><option value="30d">近 30 天</option>
         </select></label>
         <button type="button" class="mini-btn" id="myStatsRefresh">刷新统计</button>
         <span id="myStatsStatus" role="status" aria-live="polite">仅你自己可见</span>
       </div>
       <div class="review-stats-cards">
-        <div class="review-stat-card"><span>今日审核</span><strong id="myStatsToday">—</strong></div>
         <div class="review-stat-card"><span id="myStatsLabelTotal">累计审核</span><strong id="myStatsTotal">—</strong></div>
         <div class="review-stat-card"><span>审核通过</span><strong id="myStatsApprove">—</strong></div>
         <div class="review-stat-card"><span>审核拒绝</span><strong id="myStatsReject">—</strong></div>
         <div class="review-stat-card"><span>通过率</span><strong id="myStatsRate">—</strong></div>
       </div>
-      <div class="review-stats-bar" role="img" aria-label="通过与拒绝比例" id="myStatsBar" hidden><i id="myStatsBarApprove"></i></div>
+      <div class="review-stats-divider" aria-hidden="true"></div>
       <div class="review-stats-note" id="myStatsSummary">打开本页时会读取一次最新数据。</div>
       <div class="review-stats-note" id="myStatsSince">同一稿件多次送审按审核次数累计；退回后再修改通过也会分别计入。</div>
     </div>
@@ -1056,7 +1054,7 @@ async function decide(id, decision, extra) {
     }
     document.querySelector(`[data-review="${Number(id)}"]`)?.remove();
     myStatsDirty = true;
-    if (!$('reviewStatsPanel').hidden) loadMyStats(true);
+    if (!$('reviewStatsPanel').hidden) loadMyStats();
     toast(decision === 'approve' ? '已通过，已进入画廊 ✓' : '已退回，作者会看到你的理由');
     loadQueue(); reloadPublic();
     return true;
@@ -1100,7 +1098,7 @@ function syncQueueIfVisible() {
 }
 
 // ====== 我的审核统计（仅本人可读；切到统计页时暂停待审 5 秒轮询） ======
-let myStatsBusy = false, myStatsLoaded = false, myStatsDirty = false, myStatsData = null;
+let myStatsBusy = false, myStatsDirty = false, myStatsData = null;
 const MY_STATS_LABELS = { all: '累计审核', today: '今日审核', '7d': '近 7 天审核', '30d': '近 30 天审核' };
 function formatStatsRate(rate) {
   return typeof rate === 'number' && Number.isFinite(rate) ? (rate * 100).toFixed(1) + '%' : '—';
@@ -1108,41 +1106,48 @@ function formatStatsRate(rate) {
 function renderMyStats(data) {
   if (!data) return;
   $('myStatsLabelTotal').textContent = MY_STATS_LABELS[data.period] || MY_STATS_LABELS.all;
-  $('myStatsToday').textContent = String((data.today || {}).review_count || 0);
   $('myStatsTotal').textContent = String(data.review_count || 0);
   $('myStatsApprove').textContent = String(data.approve_count || 0);
   $('myStatsReject').textContent = String(data.reject_count || 0);
   $('myStatsRate').textContent = formatStatsRate(data.approve_rate);
-  const hasData = Number(data.review_count) > 0;
-  $('myStatsBar').hidden = !hasData;
-  $('myStatsBarApprove').style.width = hasData ? (data.approve_rate * 100).toFixed(2) + '%' : '0%';
-  $('myStatsBar').setAttribute('aria-label', hasData ? `通过 ${formatStatsRate(data.approve_rate)}，拒绝 ${formatStatsRate(1 - data.approve_rate)}` : '暂无审核记录');
   const t = data.today || {};
-  $('myStatsSummary').textContent = `今日明细：通过 ${t.approve_count || 0} · 拒绝 ${t.reject_count || 0}｜所选范围涉及 ${data.card_count || 0} 份不同稿件`;
+  $('myStatsSummary').textContent = `今日：${t.review_count || 0} 次（通过 ${t.approve_count || 0} · 拒绝 ${t.reject_count || 0}）｜涉及 ${data.card_count || 0} 份不同稿件`;
   $('myStatsSince').textContent = data.tracked_since
-    ? `统计自审核决定记录启用以来（本人最早记录：${String(data.tracked_since).slice(0, 10)}）。同一稿件多次送审按审核次数累计，退回后再通过会分别计入。`
-    : '统计自审核决定记录启用以来，目前你还没有审核决定记录。同一稿件多次送审按审核次数累计。';
+    ? `仅统计可核实的审核记录（本人最早记录：${String(data.tracked_since).slice(0, 10)}）。同一稿件退回后再通过计两次，未留存的历史审核不计入。`
+    : '暂无可核实的审核记录。未留存的历史审核不计入。';
 }
-async function loadMyStats(force) {
+async function loadMyStats() {
   if (!canReview || myStatsBusy) return;
-  if (myStatsLoaded && !myStatsDirty && !force) { renderMyStats(myStatsData); return; }
+  const period = $('myStatsPeriod').value || 'all';
+  const isCurrent = () => !myStatsDirty && $('myStatsPeriod').value === period;
+  // A decision committed during this request marks the response stale again.
+  myStatsDirty = false;
   myStatsBusy = true;
   $('myStatsRefresh').disabled = true;
   $('myStatsStatus').textContent = '读取中…';
   try {
-    const period = $('myStatsPeriod').value || 'all';
     const d = await getJSON('/api/fan/review/my-stats?period=' + encodeURIComponent(period), { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-    if (d.error) throw new Error(d.error);
-    myStatsData = d;
-    myStatsLoaded = true;
-    myStatsDirty = false;
-    renderMyStats(d);
-    $('myStatsStatus').textContent = '仅你自己可见 · 已更新';
+    if (d.error || d.period !== period) throw new Error(d.error || '统计周期不匹配');
+    if (isCurrent()) {
+      myStatsData = d;
+      renderMyStats(d);
+      $('myStatsStatus').textContent = '仅你自己可见 · 已更新';
+    }
   } catch (_) {
-    $('myStatsStatus').textContent = '读取失败，可点击刷新统计重试';
+    if (isCurrent()) {
+      if (myStatsData) $('myStatsPeriod').value = myStatsData.period;
+      myStatsDirty = true;
+      $('myStatsStatus').textContent = '读取失败，请重新选择范围或刷新统计';
+      return;
+    }
   } finally {
     myStatsBusy = false;
     $('myStatsRefresh').disabled = false;
+  }
+  // Coalesce changes while busy into one request for the latest selection.
+  if (!isCurrent()) {
+    myStatsDirty = true;
+    if (reviewDeskView === 'stats') return loadMyStats();
   }
 }
 function setReviewDeskView(view) {
@@ -1156,13 +1161,13 @@ function setReviewDeskView(view) {
   $('reviewStatsTab').tabIndex = statsActive ? 0 : -1;
   $('reviewQueuePanel').hidden = statsActive;
   $('reviewStatsPanel').hidden = !statsActive;
-  if (statsActive) loadMyStats(false);
+  if (statsActive) loadMyStats();
   else if ($('reviewDesk').open && document.visibilityState === 'visible') loadQueue();
 }
 $('reviewQueueTab').addEventListener('click', () => setReviewDeskView('queue'));
 $('reviewStatsTab').addEventListener('click', () => setReviewDeskView('stats'));
-$('myStatsPeriod').addEventListener('change', () => loadMyStats(true));
-$('myStatsRefresh').addEventListener('click', () => loadMyStats(true));
+$('myStatsPeriod').addEventListener('change', () => loadMyStats());
+$('myStatsRefresh').addEventListener('click', () => loadMyStats());
 for (const tabId of ['reviewQueueTab', 'reviewStatsTab']) {
   $(tabId).addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -1173,8 +1178,13 @@ for (const tabId of ['reviewQueueTab', 'reviewStatsTab']) {
   });
 }
 $('reviewRefresh').onclick = () => loadQueue();
-$('reviewDesk').addEventListener('toggle', () => { if (!$('reviewDesk').hidden) syncQueueIfVisible(); });
-document.addEventListener('visibilitychange', syncQueueIfVisible);
+function refreshReviewDesk() {
+  if ($('reviewDesk').hidden || !$('reviewDesk').open || document.visibilityState !== 'visible') return;
+  if (reviewDeskView === 'stats') loadMyStats();
+  else syncQueueIfVisible();
+}
+$('reviewDesk').addEventListener('toggle', refreshReviewDesk);
+document.addEventListener('visibilitychange', refreshReviewDesk);
 // 画廊卡片上的「退回」：与审核台共用同一个弹窗与接口。
 document.addEventListener('click', e => {
   const rv = e.target.closest('[data-fan-revoke-id]');

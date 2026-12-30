@@ -10,6 +10,7 @@ async function run(browser) {
   const item = id => ({ id, name: `设表 ${id}`, code: `T-${id}`, review_version: `v${id}`, image_data: '/t.png', art_source: 'human' });
   const contexts = [], errors = [];
   let statsGets = 0, queueGets = 0, pending = [item(11), item(12), item(13)];
+  let slowWeek = null;
   const ledger = { A: { review_count: 0, approve_count: 0, reject_count: 0 }, B: { review_count: 0, approve_count: 0, reject_count: 0 } };
 
   function statsBody(who, period) {
@@ -20,7 +21,8 @@ async function run(browser) {
       approve_rate: filtered.review_count ? filtered.approve_count / filtered.review_count : null,
       card_count: filtered.review_count,
       since: null, tracked_since: filtered.review_count ? '2026-12-30T08:00:00+08:00' : null,
-      today: { ...base },
+      today: { ...base, card_count: base.review_count,
+        approve_rate: base.review_count ? base.approve_count / base.review_count : null },
     };
   }
 
@@ -40,6 +42,7 @@ async function run(browser) {
       }
       if (url.pathname === '/api/fan/review/my-stats') {
         statsGets++;
+        if (who === 'B' && url.searchParams.get('period') === '7d') await slowWeek;
         return json(statsBody(who, url.searchParams.get('period') || 'all'));
       }
       if (url.pathname === '/api/fan/review/decide') {
@@ -83,16 +86,28 @@ async function run(browser) {
 
     await a.locator('#reviewStatsTab').click();
     await a.waitForFunction(() => document.querySelector('#myStatsTotal').textContent === '2');
-    assert.equal(await a.locator('#myStatsToday').textContent(), '2');
+    assert.match(await a.textContent('#myStatsSummary'), /今日：2 次（通过 1 · 拒绝 1）/);
     assert.equal(await a.locator('#myStatsApprove').textContent(), '1');
     assert.equal(await a.locator('#myStatsReject').textContent(), '1');
     assert.equal(await a.locator('#myStatsRate').textContent(), '50.0%');
+
+    async function checkStatsLayout(page, columns) {
+      const cards = await page.locator('.review-stat-card').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+      assert.equal(cards.length, 4);
+      assert.equal(cards.filter(y => y === cards[0]).length, columns);
+      const divider = await page.locator('.review-stats-divider').boundingBox();
+      const grid = await page.locator('.review-stats-cards').boundingBox();
+      assert.equal(divider.width, grid.width);
+      assert.equal(divider.x, grid.x);
+    }
+    await checkStatsLayout(a, 4);
 
     // B only sees B's own numbers (zero), even though A just reviewed two.
     await b.locator('#reviewStatsTab').click();
     await b.waitForFunction(() => document.querySelector('#myStatsStatus').textContent.includes('已更新'));
     assert.equal(await b.locator('#myStatsTotal').textContent(), '0');
     assert.equal(await b.locator('#myStatsRate').textContent(), '—');
+    await checkStatsLayout(b, 2);
     const overflow = await b.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     assert.equal(overflow, false, 'stats panel does not overflow horizontally at 390px mobile width');
 
@@ -108,10 +123,28 @@ async function run(browser) {
     assert.equal(await a.locator('#myStatsTotal').textContent(), '2');
     assert.equal(await b.locator('#myStatsTotal').textContent(), '0');
 
+    // Hold a mobile request open while the reviewer selects a different range.
+    let release;
+    slowWeek = new Promise(resolve => { release = resolve; });
+    const started = b.waitForRequest(req => req.url().endsWith('/my-stats?period=7d'));
+    await b.selectOption('#myStatsPeriod', '7d');
+    await started;
+    await b.selectOption('#myStatsPeriod', '30d');
+    release();
+    await b.waitForFunction(() => document.querySelector('#myStatsLabelTotal').textContent === '近 30 天审核');
+    assert.equal(await b.inputValue('#myStatsPeriod'), '30d');
+
     // Back to queue view: polling resumes and pending items show A's remaining #13.
     await a.locator('#reviewQueueTab').click();
     await a.waitForFunction(() => document.querySelectorAll('[data-review]').length === 1);
     assert.ok(queueGets > qBefore, 'queue polling resumes after returning to queue tab');
+
+    // Another session finishes a review while this reviewer is on the queue.
+    ledger.A.review_count++;
+    ledger.A.approve_count++;
+    await a.locator('#reviewStatsTab').click();
+    await a.waitForFunction(() => document.querySelector('#myStatsTotal').textContent === '3');
+    assert.equal(await a.textContent('#myStatsRate'), '66.7%');
 
     // Ordinary logged-in user without review permission gets no review desk or stats request.
     const guestCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
