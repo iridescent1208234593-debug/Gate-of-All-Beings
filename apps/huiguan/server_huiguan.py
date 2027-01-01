@@ -37,6 +37,7 @@ from http.cookies import SimpleCookie
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "services", "platform"))
 import hx_sso
+import yaoling_sso
 from usso_uid_contract import parse_usso_uid_contract
 import oc_store
 from functools import wraps
@@ -510,6 +511,7 @@ def init_user_db():
         else:
             conn.execute("PRAGMA journal_mode=WAL")  # readers no longer block on the writer; persists in the file
         init_security_schema(conn)
+        yaoling_sso.init_schema(conn)
         init_email_schema(conn)
         legal_consent.init_schema(conn)
         onboarding_progress.init_schema(conn)
@@ -2265,6 +2267,9 @@ class Handler(BaseStaticHandler):
             return
         qs = urllib.parse.parse_qs(parsed.query)
 
+        if path in ("/api/yaoling/start", yaoling_sso.CALLBACK_PATH):
+            return yaoling_sso.handle_get(self, path, qs, globals())
+
         if path == "/api/original-image":
             return self._api_original_image(qs)
         if path == "/api/image-preview":
@@ -2441,6 +2446,9 @@ class Handler(BaseStaticHandler):
             return self._api_avatar_asset_upload()
         if path.startswith("/api/account/recovery/"):
             return handle_recovery(self, path.rsplit("/", 1)[-1], globals())
+
+        if path == "/api/yaoling/identity/verify":
+            return yaoling_sso.handle_identity_verify(self, globals())
 
         if path == "/api/login":
             return self._api_local_login()
